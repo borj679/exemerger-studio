@@ -1,0 +1,6 @@
+node_modules/
+dist/
+*.part
+*.pdb
+Thumbs.db
+desktop.ini

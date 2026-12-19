@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'">
+  <title>ExeMerger Studio</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-box" viewBox="0 0 24 24"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/><path d="m3 17.5 9 4.5 9-4.5" opacity=".5"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+      <symbol id="i-code" viewBox="0 0 24 24"><path d="m8.5 8-4 4 4 4M15.5 8l4 4-4 4M13.5 5.5l-3 13"/></symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+      <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/></symbol>
+      <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+      <symbol id="i-reveal" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v2"/><path d="M3 6.5v12A1.5 1.5 0 0 0 4.5 20H18l3-8H6.5z"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2v.3"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+      <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></symbol>
+      <symbol id="i-open" viewBox="0 0 24 24"><path d="M4 19V6.5A1.5 1.5 0 0 1 5.5 5H9l2 2h6.5A1.5 1.5 0 0 1 19 8.5V10"/><path d="M4 19h14l3-8H7z"/></symbol>
+      <symbol id="i-new" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M12 10.5v6M9 13.5h6"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></symbol>
+      <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19.5h14"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5.5c0 4.4 3 8 7 9.5 4-1.5 7-5.1 7-9.5V6z"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="app" id="app">
+    <!-- ======================= title bar ======================= -->
+    <header class="titlebar">
+      <div class="tb-brand">
+        <img src="logo.png" alt="" width="20" height="20">
+        <span>ExeMerger Studio</span>
+      </div>
+      <div class="tb-project" id="tbProject"></div>
+      <div class="tb-drag"></div>
+      <div class="tb-buttons">
+        <button class="tb-btn" id="btnMin" title="Minimizar" aria-label="Minimizar"><svg viewBox="0 0 12 12"><path d="M2 6.5h8"/></svg></button>
+        <button class="tb-btn" id="btnMax" title="Maximizar" aria-label="Maximizar"><svg viewBox="0 0 12 12" id="maxIcon"><rect x="2.25" y="2.25" width="7.5" height="7.5" rx="1"/></svg></button>
+        <button class="tb-btn tb-close" id="btnClose" title="Cerrar" aria-label="Cerrar"><svg viewBox="0 0 12 12"><path d="m2.5 2.5 7 7M9.5 2.5l-7 7"/></svg></button>
+      </div>
+    </header>
+
+    <div class="body">
+      <!-- ======================= rail ======================= -->
+      <nav class="rail" aria-label="Secciones">
+        <button class="rail-btn active" data-view="create"><svg><use href="#i-box"/></svg><span>Crear</span></button>
+        <button class="rail-btn" data-view="batch"><svg><use href="#i-layers"/></svg><span>Lote</span></button>
+        <button class="rail-btn" data-view="history"><svg><use href="#i-clock"/></svg><span>Historial</span></button>
+        <button class="rail-btn" data-view="inspect"><svg><use href="#i-download"/></svg><span>Extraer</span></button>
+        <button class="rail-btn" data-view="dotnet"><svg><use href="#i-code"/></svg><span>Motor .NET</span></button>
+        <div class="rail-spacer"></div>
+        <button class="rail-btn" data-view="settings"><svg><use href="#i-sliders"/></svg><span>Ajustes</span></button>
+      </nav>
+
+      <main class="views">
+        <!-- ======================= CREATE ======================= -->
+        <section class="view active" id="view-create">
+          <div class="create-grid">
+            <div class="pane files-pane" id="filesPane">
+              <div class="pane-head">
+                <div>
+                  <h1 class="h-title">Archivos del paquete</h1>
+                  <p class="h-sub" id="filesSub">Todo lo que añadas viajará dentro del ejecutable.</p>
+                </div>
+                <div class="head-actions">
+                  <button class="btn" id="addFiles"><svg><use href="#i-file"/></svg>Añadir archivos</button>
+                  <button class="btn" id="addFolder"><svg><use href="#i-folder"/></svg>Añadir carpeta</button>
+                  <div class="menu-wrap">
+                    <button class="btn btn-icon" id="projectMenuBtn" title="Proyecto" aria-haspopup="menu"><svg><use href="#i-chevron"/></svg></button>
+                    <div class="menu" id="projectMenu" role="menu" hidden>
+                      <button role="menuitem" data-act="new"><svg><use href="#i-new"/></svg>Nuevo proyecto<kbd>Ctrl N</kbd></button>
+                      <button role="menuitem" data-act="open"><svg><use href="#i-open"/></svg>Abrir proyecto…<kbd>Ctrl O</kbd></button>
+                      <button role="menuitem" data-act="save"><svg><use href="#i-save"/></svg>Guardar proyecto<kbd>Ctrl S</kbd></button>
+                      <button role="menuitem" data-act="saveas"><svg><use href="#i-save"/></svg>Guardar como…</button>
+                      <hr>
+                      <button role="menuitem" data-act="import"><svg><use href="#i-import"/></svg>Importar .exe o installer.zip…</button>
+                      <button role="menuitem" data-act="extract"><svg><use href="#i-download"/></svg>Extraer archivos de un .exe…</button>
+                      <div class="menu-recent" id="recentList"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="drop" id="dropZone">
+                <div class="drop-empty" id="dropEmpty">
+                  <div class="drop-art" aria-hidden="true">
+                    <span></span><span></span><span></span><i></i>
+                  </div>
+                  <h2>Arrastra aquí tu programa</h2>
+                  <p>Archivos .exe, .dll, carpetas completas… todo a la vez. También puedes soltar un proyecto <b>.exmproj</b>, un <b>installer.zip</b> de ExeMerger o un ejecutable creado con esta app para editarlo.</p>
+                  <div class="drop-actions">
+                    <button class="btn btn-primary" id="emptyAddFolder"><svg><use href="#i-folder"/></svg>Elegir carpeta</button>
+                    <button class="btn" id="emptyAddFiles"><svg><use href="#i-file"/></svg>Elegir archivos</button>
+                  </div>
+                </div>
+                <ul class="items" id="itemsList" aria-label="Elementos añadidos"></ul>
+                <div class="drop-hint" id="dropHint">Suelta para añadir</div>
+              </div>
+
+              <div class="capsule-wrap" id="capsuleWrap">
+                <div class="capsule-top">
+                  <div class="capsule-size"><strong id="capSize">0 B</strong><span id="capFiles">sin archivos</span></div>
+                  <button class="link" id="toggleContents">Ver contenido</button>
+                </div>
+                <div class="capsule" id="capsule" aria-hidden="true"></div>
+                <ul class="legend" id="legend"></ul>
+                <div class="warn-line" id="scanWarn" hidden></div>
+              </div>
+            </div>
+
+            <aside class="pane settings-pane" id="settingsPane">
+              <!-- main program -->
+              <section class="group" id="grpMain">
+                <h3 class="g-title">Programa principal</h3>
+                <p class="g-help">Es lo que se abrirá al ejecutar el .exe final.</p>
+                <div class="main-pick" id="mainPick"></div>
+                <div class="also" id="alsoBox">
+                  <h4 class="also-title">Abrir también a la vez</h4>
+                  <p class="g-help">Otros archivos del paquete que se abrirán al mismo tiempo que el principal: scripts, programas o documentos.</p>
+                  <div class="also-list" id="alsoList"></div>
+                  <div class="also-picker" id="alsoPicker" hidden>
+                    <input type="text" id="alsoSearch" placeholder="Buscar un archivo del paquete" spellcheck="false" aria-label="Buscar un archivo del paquete">
+                    <div class="also-options" id="alsoOptions" role="listbox"></div>
+                  </div>
+                  <button class="also-add" id="alsoAdd" type="button"><svg><use href="#i-plus"/></svg>Añadir archivo</button>
+                </div>
+                <label class="field">
+                  <span>Argumentos fijos</span>
+                  <input type="text" id="fArgs" placeholder="p. ej. --portable" spellcheck="false">
+                </label>
+              </section>
+
+              <!-- behavior -->
+              <section class="group" id="grpBehavior">
+                <h3 class="g-title">Al abrir el ejecutable</h3>
+                <div class="presets" id="presets" role="radiogroup" aria-label="Comportamiento">
+                  <button role="radio" data-preset="fast"><b>Rápido</b><span>Extrae en Temp una vez y reutiliza esa copia</span></button>
+                  <button role="radio" data-preset="classic"><b>ExeMerger clásico</b><span>Temp\InstallerFiles, extrae de cero cada vez</span></button>
+                  <button role="radio" data-preset="clean"><b>Sin rastro</b><span>Carpeta temporal que se borra al cerrar el programa</span></button>
+                  <button role="radio" data-preset="installed"><b>Instalado</b><span>Se queda en AppData\Local y se actualiza solo</span></button>
+                </div>
+                <p class="dotnet-note" id="dotnetBehaviorNote" hidden>El motor .NET usa el comportamiento original de ExeMerger: extrae siempre en Temp\<em id="dnFolderName">InstallerFiles</em>.</p>
+                <details class="adv" id="advBehavior">
+                  <summary>Opciones detalladas</summary>
+                  <div class="adv-body">
+                    <div class="row2">
+                      <label class="field">
+                        <span>Dónde extraer</span>
+                        <select id="fDir">
+                          <option value="temp">Carpeta temporal</option>
+                          <option value="localappdata">AppData\Local</option>
+                          <option value="exedir">Junto al ejecutable</option>
+                          <option value="custom">Ruta personalizada</option>
+                        </select>
+                      </label>
+                      <label class="field">
+                        <span id="fFolderLabel">Nombre de la carpeta</span>
+                        <input type="text" id="fFolder" spellcheck="false" placeholder="Nombre del programa">
+                      </label>
+                    </div>
+                    <label class="field">
+                      <span>Si la carpeta ya existe</span>
+                      <select id="fMode">
+                        <option value="cache">Reutilizarla si es la misma versión</option>
+                        <option value="clean">Borrarla y extraer de nuevo</option>
+                        <option value="overwrite">Extraer encima sin borrar nada</option>
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span>Ventana del programa</span>
+                      <select id="fShow">
+                        <option value="normal">Normal</option>
+                        <option value="max">Maximizada</option>
+                        <option value="min">Minimizada</option>
+                        <option value="hidden">Oculta (scripts y consolas)</option>
+                      </select>
+                    </label>
+                    <label class="check"><input type="checkbox" id="fUnique"><span>Usar una carpeta distinta en cada ejecución</span></label>
+                    <label class="check"><input type="checkbox" id="fWait"><span>Esperar a que el programa se cierre (devuelve su código de salida)</span></label>
+                    <label class="check"><input type="checkbox" id="fCleanup"><span>Borrar los archivos extraídos al cerrarse</span></label>
+                    <label class="check"><input type="checkbox" id="fPassArgs"><span>Pasar al programa los argumentos recibidos</span></label>
+                    <label class="check"><input type="checkbox" id="fProgress"><span>Mostrar una ventana de progreso mientras extrae</span></label>
+                    <label class="check"><input type="checkbox" id="fErrors"><span>Avisar con un mensaje si algo falla</span></label>
+                  </div>
+                </details>
+              </section>
+
+              <!-- identity -->
+              <section class="group" id="grpIdentity">
+                <h3 class="g-title">Icono y datos del archivo</h3>
+                <div class="identity">
+                  <button class="icon-tile" id="iconTile" title="Cambiar icono"><img id="iconImg" alt=""><span id="iconPlaceholder"><svg><use href="#i-box"/></svg></span></button>
+                  <div class="icon-opts" role="radiogroup" aria-label="Icono">
+                    <label class="radio"><input type="radio" name="iconSrc" value="main"><span>El del programa principal</span></label>
+                    <label class="radio"><input type="radio" name="iconSrc" value="file"><span id="iconFileLabel">Elegir imagen o .ico…</span></label>
+                    <label class="radio"><input type="radio" name="iconSrc" value="none"><span>Icono genérico</span></label>
+                  </div>
+                </div>
+                <div class="row2">
+                  <label class="field"><span>Nombre del producto</span><input type="text" id="fName" spellcheck="false"></label>
+                  <label class="field"><span>Empresa / autor</span><input type="text" id="fCompany" spellcheck="false"></label>
+                </div>
+                <label class="field"><span>Descripción</span><input type="text" id="fDesc" spellcheck="false"></label>
+                <div class="row3">
+                  <label class="field"><span>Versión</span><input type="text" id="fVer" placeholder="1.0.0.0" spellcheck="false"></label>
+                  <label class="field"><span>Versión de producto</span><input type="text" id="fPVer" placeholder="igual" spellcheck="false"></label>
+                  <label class="field"><span>Copyright</span><input type="text" id="fCopy" spellcheck="false"></label>
+                </div>
+              </section>
+
+              <!-- advanced -->
+              <section class="group" id="grpAdvanced">
+                <h3 class="g-title">Avanzado</h3>
+                <label class="switch-row"><span><b>Pedir permisos de administrador</b><small>Windows mostrará el aviso de control de cuentas al abrirlo</small></span><input type="checkbox" id="fAdmin" class="switch"></label>
+                <label class="field">
+                  <span>Compresión <output id="fLevelOut"></output></span>
+                  <input type="range" id="fLevel" min="0" max="9" step="1">
+                </label>
+                <label class="field">
+                  <span>Excluir (uno por línea, admite * y ?)</span>
+                  <textarea id="fExcludes" rows="3" spellcheck="false" placeholder="*.pdb&#10;.git"></textarea>
+                </label>
+              </section>
+            </aside>
+          </div>
+
+          <!-- action bar -->
+          <footer class="actionbar">
+            <div class="out">
+              <span class="out-label">Guardar como</span>
+              <button class="out-path" id="outPath" title="Cambiar destino"></button>
+            </div>
+            <div class="seg" id="engineSeg" role="radiogroup" aria-label="Motor">
+              <button role="radio" data-engine="native">Nativo</button>
+              <button role="radio" data-engine="dotnet">.NET</button>
+            </div>
+            <label class="arch">
+              <span class="sr">Arquitectura</span>
+              <select id="fArch"></select>
+            </label>
+            <button class="btn btn-primary btn-build" id="buildBtn"><svg><use href="#i-box"/></svg>Crear ejecutable</button>
+          </footer>
+        </section>
+
+        <!-- ======================= BATCH ======================= -->
+        <section class="view" id="view-batch">
+          <div class="page">
+            <div class="page-head">
+              <div>
+                <h1 class="h-title">Varios ejecutables de una vez</h1>
+                <p class="h-sub">Cada carpeta se convierte en su propio .exe. También puedes añadir proyectos .exmproj guardados.</p>
+              </div>
+              <div class="head-actions">
+                <button class="btn" id="batchAddFolders"><svg><use href="#i-folder"/></svg>Añadir carpetas</button>
+                <button class="btn" id="batchAddProjects"><svg><use href="#i-open"/></svg>Añadir proyectos</button>
+              </div>
+            </div>
+            <div class="batch-settings">
+              <div class="out">
+                <span class="out-label">Carpeta de salida</span>
+                <button class="out-path" id="batchOut"></button>
+              </div>
+              <label class="check inline"><input type="checkbox" id="batchIcon" checked><span>Usar el icono de cada programa</span></label>
+              <p class="muted small">Las carpetas usan los ajustes de "Al abrir", motor y arquitectura de la pestaña Crear.</p>
+            </div>
+            <div class="batch-drop" id="batchDrop">
+              <table class="table" id="batchTable">
+                <thead><tr><th>Nombre</th><th>Programa principal</th><th>Contenido</th><th>Estado</th><th></th></tr></thead>
+                <tbody id="batchBody"></tbody>
+              </table>
+              <div class="empty-state" id="batchEmpty">
+                <svg><use href="#i-layers"/></svg>
+                <p>Arrastra aquí varias carpetas o proyectos</p>
+              </div>
+            </div>
+            <div class="page-foot">
+              <span class="muted" id="batchSummary"></span>
+              <button class="btn" id="batchClear">Vaciar lista</button>
+              <button class="btn btn-primary" id="batchRun"><svg><use href="#i-layers"/></svg>Crear todos</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ======================= HISTORY ======================= -->
+        <section class="view" id="view-history">
+          <div class="page">
+            <div class="page-head">
+              <div>
+                <h1 class="h-title">Historial</h1>
+                <p class="h-sub">Los ejecutables que has creado. Vuelve a crear cualquiera con un clic.</p>
+              </div>
+              <div class="head-actions">
+                <button class="btn" id="historyClear"><svg><use href="#i-trash"/></svg>Vaciar historial</button>
+              </div>
+            </div>
+            <ul class="history" id="historyList"></ul>
+            <div class="empty-state" id="historyEmpty">
+              <svg><use href="#i-clock"/></svg>
+              <p>Todavía no has creado ningún ejecutable</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ======================= INSPECT ======================= -->
+        <section class="view" id="view-inspect">
+          <div class="page">
+            <div class="page-head">
+              <div>
+                <h1 class="h-title">Ver y extraer lo que lleva un .exe</h1>
+                <p class="h-sub">Abre un ejecutable creado con esta app o con ExeMerger para ver sus archivos, sacarlos a una carpeta o editarlo.</p>
+              </div>
+              <div class="head-actions">
+                <button class="btn btn-primary" id="inspectPick"><svg><use href="#i-search"/></svg>Elegir .exe</button>
+              </div>
+            </div>
+            <div class="inspect-drop" id="inspectDrop">
+              <div class="empty-state" id="inspectEmpty">
+                <svg><use href="#i-search"/></svg>
+                <p>Arrastra aquí un ejecutable (.exe)</p>
+              </div>
+              <div class="inspect-result" id="inspectResult" hidden></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ======================= DOTNET ======================= -->
+        <section class="view" id="view-dotnet">
+          <div class="page narrow">
+            <div class="page-head">
+              <div>
+                <h1 class="h-title">Motor .NET (ExeMerger original)</h1>
+                <p class="h-sub">Compila con <code>dotnet publish</code> exactamente como indica ExeMerger: el installer.zip va incrustado como recurso de un lanzador en C#.</p>
+              </div>
+            </div>
+            <div class="sdk-card" id="sdkCard"></div>
+            <div class="dn-grid">
+              <section class="group">
+                <h3 class="g-title">Opciones de compilación</h3>
+                <label class="field">
+                  <span>Plataforma (-r)</span>
+                  <select id="dnRuntime">
+                    <option value="win-x64">win-x64 (Windows 64 bits)</option>
+                    <option value="win-x86">win-x86 (Windows 32 bits)</option>
+                    <option value="win-arm64">win-arm64 (Windows ARM)</option>
+                  </select>
+                </label>
+                <label class="check"><input type="checkbox" id="dnSelf"><span>Autocontenido (--self-contained): funciona sin tener .NET instalado</span></label>
+                <label class="check"><input type="checkbox" id="dnTrim"><span>Recortar (PublishTrimmed): reduce mucho el tamaño</span></label>
+                <label class="check"><input type="checkbox" id="dnCompress"><span>Comprimir el ejecutable (EnableCompressionInSingleFile)</span></label>
+                <label class="check"><input type="checkbox" id="dnOriginal"><span>Usar el Program.cs original sin mejoras</span></label>
+                <p class="muted small">Las mejoras añaden la carpeta de trabajo correcta, el paso de argumentos y evitan fallos si la carpeta está en uso.</p>
+              </section>
+              <section class="group">
+                <h3 class="g-title">Usar este motor</h3>
+                <p class="g-help">Elige <b>.NET</b> en la barra inferior de Crear y pulsa Crear ejecutable. O exporta el proyecto para compilarlo tú en otro equipo.</p>
+                <div class="stack">
+                  <button class="btn" id="dnUse"><svg><use href="#i-check"/></svg>Usar el motor .NET en Crear</button>
+                  <button class="btn" id="dnExport"><svg><use href="#i-download"/></svg>Exportar proyecto ExeMerger…</button>
+                </div>
+                <p class="muted small">Comando que se usará:</p>
+                <pre class="cmd" id="dnCmd"></pre>
+              </section>
+            </div>
+            <section class="group">
+              <h3 class="g-title">Registro</h3>
+              <pre class="log" id="dnLog">Sin actividad.</pre>
+            </section>
+          </div>
+        </section>
+
+        <!-- ======================= SETTINGS ======================= -->
+        <section class="view" id="view-settings">
+          <div class="page narrow">
+            <div class="page-head">
+              <div>
+                <h1 class="h-title">Ajustes</h1>
+              </div>
+            </div>
+            <section class="group">
+              <h3 class="g-title">Apariencia</h3>
+              <div class="seg" id="themeSeg" role="radiogroup" aria-label="Tema">
+                <button role="radio" data-theme="system">Sistema</button>
+                <button role="radio" data-theme="light">Claro</button>
+                <button role="radio" data-theme="dark">Oscuro</button>
+              </div>
+            </section>
+            <section class="group">
+              <h3 class="g-title">Carpeta de salida por defecto</h3>
+              <div class="out">
+                <button class="out-path" id="setOutDir"></button>
+              </div>
+            </section>
+            <section class="group">
+              <h3 class="g-title">Atajos de teclado</h3>
+              <ul class="shortcuts">
+                <li><kbd>Ctrl Enter</kbd> Crear ejecutable</li>
+                <li><kbd>Ctrl N</kbd> Nuevo proyecto</li>
+                <li><kbd>Ctrl O</kbd> Abrir proyecto</li>
+                <li><kbd>Ctrl S</kbd> Guardar proyecto</li>
+              </ul>
+            </section>
+            <section class="group">
+              <h3 class="g-title">Acerca de</h3>
+              <p class="about" id="aboutText"></p>
+              <p class="muted small">Basado en <a href="https://github.com/Gnayoah/ExeMerger" target="_blank">ExeMerger</a> de Gnayoah (AGPL-3.0). Lanzador nativo propio con <a href="https://github.com/richgel999/miniz" target="_blank">miniz</a> (MIT). Tipografías Bricolage Grotesque, Instrument Sans y JetBrains Mono (OFL).</p>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- ======================= build sheet ======================= -->
+    <div class="sheet-backdrop" id="sheet" hidden>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+        <div class="sheet-run" id="sheetRun">
+          <h2 id="sheetTitle">Creando ejecutable</h2>
+          <p class="sheet-phase" id="sheetPhase">Preparando…</p>
+          <div class="bar"><div class="bar-fill" id="sheetBar"></div></div>
+          <p class="sheet-bytes" id="sheetBytes"></p>
+          <pre class="log small-log" id="sheetLog" hidden></pre>
+          <div class="sheet-actions"><button class="btn" id="sheetCancel">Cancelar</button></div>
+        </div>
+        <div class="sheet-done" id="sheetDone" hidden>
+          <div class="done-mark"><svg><use href="#i-check"/></svg></div>
+          <h2 id="doneTitle">Ejecutable creado</h2>
+          <p class="done-path" id="donePath"></p>
+          <dl class="done-stats" id="doneStats"></dl>
+          <div class="warn-line" id="doneWarn" hidden></div>
+          <div class="sheet-actions">
+            <button class="btn" id="doneClose">Seguir editando</button>
+            <button class="btn" id="doneReveal"><svg><use href="#i-reveal"/></svg>Mostrar en la carpeta</button>
+            <button class="btn btn-primary" id="doneRun"><svg><use href="#i-play"/></svg>Probar ahora</button>
+          </div>
+        </div>
+        <div class="sheet-error" id="sheetError" hidden>
+          <div class="done-mark err"><svg><use href="#i-alert"/></svg></div>
+          <h2>No se pudo crear el ejecutable</h2>
+          <pre class="err-text" id="errText"></pre>
+          <div class="sheet-actions"><button class="btn btn-primary" id="errClose">Entendido</button></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="toasts" id="toasts" aria-live="polite"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

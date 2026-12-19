@@ -1,0 +1,66 @@
+{
+  "name": "exemerger-studio",
+  "productName": "ExeMerger Studio",
+  "version": "1.0.0",
+  "description": "Interfaz para fusionar programas, DLL y carpetas en un único ejecutable (motor ExeMerger).",
+  "main": "src/main/main.js",
+  "author": "ExeMerger Studio",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/engine.test.js",
+    "test:ui": "node tests/ui/run-ui-tests.js",
+    "dist": "electron-builder --win portable --arm64 && electron-builder --win portable --x64",
+    "build:stubs": "sh stub/build-stubs.sh"
+  },
+  "dependencies": {
+    "yauzl": "^3.4.0",
+    "yazl": "^3.3.1"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.66.1"
+  },
+  "allowScripts": {
+    "electron@45.8.2": true,
+    "electron-winstaller@5.4.0": true
+  },
+  "build": {
+    "appId": "com.exemerger.studio",
+    "productName": "ExeMerger Studio",
+    "copyright": "ExeMerger Studio",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json",
+      "!src/**/*.md"
+    ],
+    "extraResources": [
+      {
+        "from": "resources",
+        "to": "resources",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "asar": true,
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        "portable"
+      ],
+      "signAndEditExecutable": true
+    },
+    "portable": {
+      "artifactName": "ExeMerger-Studio-${version}-${arch}.exe",
+      "requestExecutionLevel": "user"
+    },
+    "compression": "maximum"
+  }
+}
