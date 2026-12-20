@@ -46,10 +46,10 @@ function fmtDate(iso) {
 /* ------------------------------------------------------------------ state */
 
 const PRESETS = {
-  fast: { dir: 'temp', folder: '', mode: 'cache', unique: false, wait: false, cleanup: false },
-  classic: { dir: 'temp', folder: 'InstallerFiles', mode: 'clean', unique: false, wait: false, cleanup: false },
-  clean: { dir: 'temp', folder: '', mode: 'clean', unique: true, wait: true, cleanup: true },
-  installed: { dir: 'localappdata', folder: '', mode: 'cache', unique: false, wait: false, cleanup: false },
+  fast: { dir: 'temp', folder: '', mode: 'cache', unique: false, wait: false, cleanup: false, workdir: 'package' },
+  classic: { dir: 'temp', folder: 'InstallerFiles', mode: 'clean', unique: false, wait: false, cleanup: false, workdir: 'inherit' },
+  clean: { dir: 'temp', folder: '', mode: 'clean', unique: true, wait: true, cleanup: true, workdir: 'package' },
+  installed: { dir: 'localappdata', folder: '', mode: 'cache', unique: false, wait: false, cleanup: false, workdir: 'package' },
 };
 const ARCH_LABELS = { x64: 'Windows x64', x86: 'Windows x86', arm64: 'Windows ARM64' };
 const CATEGORIES = [
@@ -72,7 +72,7 @@ function defaultProject() {
     admin: false,
     icon: { source: 'main', path: '' },
     version: { company: '', description: '', copyright: '', fileVersion: '1.0.0.0', productVersion: '' },
-    behavior: { dir: 'temp', folder: '', mode: 'cache', unique: false, wait: false, cleanup: false, passArgs: true, args: '', show: 'normal', progress: true, errors: true },
+    behavior: { dir: 'temp', folder: '', mode: 'cache', unique: false, wait: false, cleanup: false, passArgs: true, args: '', show: 'normal', workdir: 'package', progress: true, errors: true },
     compressionLevel: 6,
     output: '',
     outputAuto: true,
@@ -574,6 +574,7 @@ function renderBehavior() {
   $('#fFolder').placeholder = b.dir === 'custom' ? '%LOCALAPPDATA%\\MiPrograma' : safeFileName(effectiveName());
   $('#fMode').value = b.mode;
   $('#fShow').value = b.show;
+  $('#fCwd').value = b.workdir;
   $('#fUnique').checked = b.unique;
   $('#fWait').checked = b.wait;
   $('#fCleanup').checked = b.cleanup;
@@ -612,6 +613,7 @@ bindB('#fDir', 'dir');
 bindB('#fFolder', 'folder');
 bindB('#fMode', 'mode');
 bindB('#fShow', 'show');
+bindB('#fCwd', 'workdir');
 bindB('#fUnique', 'unique', 'checked');
 bindB('#fWait', 'wait', 'checked');
 bindB('#fCleanup', 'cleanup', 'checked');
@@ -878,7 +880,7 @@ async function importPackage(file, replace) {
       p.also = (c.also || []).map((a) => ({ path: a.path, show: a.show }));
       Object.assign(p.behavior, {
         dir: c.dir, folder: c.folder, mode: c.mode, unique: c.unique, wait: c.wait, cleanup: c.cleanup,
-        passArgs: c.passArgs, args: c.args, show: c.show, progress: c.progress, errors: c.errors,
+        passArgs: c.passArgs, args: c.args, show: c.show, workdir: c.workdir || 'package', progress: c.progress, errors: c.errors,
       });
       if (r.icon) p.icon = { source: 'file', path: r.icon };
       if (r.peArch) p.arch = r.peArch;
@@ -1265,7 +1267,8 @@ async function inspect(file) {
       ['Argumentos fijos', c.args || 'Ninguno'],
       ['Pasa argumentos', c.passArgs ? 'Sí' : 'No'],
       ['Espera al programa', c.wait ? (c.cleanup ? 'Sí, y borra al cerrar' : 'Sí') : 'No'],
-      ['Carpeta única', c.unique ? 'Sí' : 'No']
+      ['Carpeta única', c.unique ? 'Sí' : 'No'],
+      ['Carpeta de trabajo', c.workdir === 'inherit' ? 'Desde donde se abre el .exe' : 'La de cada archivo extraído']
     );
     if (c.also && c.also.length) {
       const how = { normal: '', min: ' (minimizado)', hidden: ' (oculto)' };

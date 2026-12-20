@@ -233,7 +233,7 @@ async function buildProject(project, { onProgress, onLog, signal }) {
       const det = await dotnet.detect(dotnetDir());
       const d = project.dotnet || {};
       result = await dotnet.buildDotnet(
-        { ...common, dotnet: det, runtime: d.runtime, selfContained: d.selfContained !== false, trimmed: d.trimmed !== false, compress: !!d.compress, original: !!d.original, folder: sanitizeFolder(b.folder || 'InstallerFiles') },
+        { ...common, workdir: b.workdir, dotnet: det, runtime: d.runtime, selfContained: d.selfContained !== false, trimmed: d.trimmed !== false, compress: !!d.compress, original: !!d.original, folder: sanitizeFolder(b.folder || 'InstallerFiles') },
         { onProgress, onLog, signal }
       );
     } else {

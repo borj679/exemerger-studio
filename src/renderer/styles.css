@@ -127,6 +127,7 @@ kbd { font-family: var(--font-ui); font-size: 11px; color: var(--ink-3); border:
 .h-sub { margin: 4px 0 0; color: var(--ink-3); max-width: 62ch; }
 .g-title { font-family: var(--font-display); font-weight: 600; font-size: 14.5px; letter-spacing: -.005em; margin: 0 0 2px; }
 .g-help { margin: 0 0 10px; color: var(--ink-3); font-size: 12.5px; }
+.field-help { margin: 4px 0 2px; color: var(--ink-3); font-size: 12px; }
 
 /* -------------------------------------------------------------- buttons */
 .btn {

@@ -135,18 +135,18 @@ function runStreaming(file, args, { cwd, env, onLog = () => {}, signal } = {}) {
 /* ------------------------------------------------------------- project */
 
 /** C# lines that open the extra files next to the main program. */
-function alsoCs(also, indent) {
+function alsoCs(also, indent, inherit) {
   const list = normalizeAlso(also);
   if (!list.length) return '';
   const style = { normal: 'Normal', hidden: 'Hidden', min: 'Minimized' };
   return list
-    .map((a) => `${indent}StartExtra(Path.Combine(extractPath, ${csString(a.path.replace(/\//g, '\\'))}), ProcessWindowStyle.${style[a.show]});`)
+    .map((a) => `${indent}StartExtra(Path.Combine(extractPath, ${csString(a.path.replace(/\//g, '\\'))}), ProcessWindowStyle.${style[a.show]}, ${inherit ? 'false' : 'true'});`)
     .join('\n') + '\n';
 }
 
 const START_EXTRA_CS = `
         // Opens a file of the package at the same time as the main program.
-        static void StartExtra(string path, ProcessWindowStyle style)
+        static void StartExtra(string path, ProcessWindowStyle style, bool ownFolder)
         {
             try
             {
@@ -154,9 +154,9 @@ const START_EXTRA_CS = `
                 var psi = new ProcessStartInfo(path)
                 {
                     UseShellExecute = true,
-                    WorkingDirectory = Path.GetDirectoryName(path),
                     WindowStyle = style
                 };
+                if (ownFolder) psi.WorkingDirectory = Path.GetDirectoryName(path);
                 if (path.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase))
                 {
                     psi.FileName = "powershell.exe";
@@ -171,7 +171,9 @@ const START_EXTRA_CS = `
         }
 `;
 
-function programCs({ main, folder, original, also }) {
+function programCs({ main, folder, original, also, workdir }) {
+  // the original ExeMerger keeps the folder where the .exe was opened
+  const inherit = original || workdir === 'inherit';
   const extras = normalizeAlso(also);
   const helper = extras.length ? START_EXTRA_CS : '';
   const header = `// ExeMerger by Gnayoah.com
@@ -228,7 +230,7 @@ namespace UnzipAndRunInstaller
 
                 if (File.Exists(exeFilePath))
                 {
-${alsoCs(extras, '                    ')}                    Process.Start(exeFilePath);
+${alsoCs(extras, '                    ', inherit)}                    Process.Start(exeFilePath);
                 }
                 else
                 {
@@ -286,14 +288,13 @@ namespace UnzipAndRunInstaller
 
                 var psi = new ProcessStartInfo(exeFilePath)
                 {
-                    UseShellExecute = true,
-                    WorkingDirectory = Path.GetDirectoryName(exeFilePath)
+                    UseShellExecute = true${inherit ? '' : ',\n                    WorkingDirectory = Path.GetDirectoryName(exeFilePath)'}
                 };
                 foreach (var a in args) psi.ArgumentList.Add(a);
                 psi.UseShellExecute = args.Length == 0;
                 Environment.SetEnvironmentVariable("EXEMERGER_DIR", extractPath);
                 Environment.SetEnvironmentVariable("EXEMERGER_EXE", Environment.ProcessPath);
-${alsoCs(extras, '                ')}                Process.Start(psi);
+${alsoCs(extras, '                ', inherit)}                Process.Start(psi);
                 return 0;
             }
             catch (Exception ex)
@@ -379,7 +380,7 @@ async function writeProject(dir, opts, { onProgress, signal } = {}) {
   }
   if (opts.admin) await fs.promises.writeFile(path.join(dir, 'app.manifest'), ADMIN_MANIFEST);
   await fs.promises.writeFile(path.join(dir, 'ExeMerger.csproj'), csproj({ name, framework, iconFile, admin: opts.admin, version: opts.version }));
-  await fs.promises.writeFile(path.join(dir, 'Program.cs'), programCs({ main: opts.main, folder, original: opts.original, also: checkAlso(opts.also, opts.entries || [], opts.main) }));
+  await fs.promises.writeFile(path.join(dir, 'Program.cs'), programCs({ main: opts.main, folder, original: opts.original, workdir: opts.workdir, also: checkAlso(opts.also, opts.entries || [], opts.main) }));
 
   const total = opts.entries.reduce((s, e) => s + (e.isDir ? 0 : e.size), 0);
   let done = 0;

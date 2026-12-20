@@ -294,6 +294,19 @@ test('native: other files open at the same time as the main program', async () =
   const [, dir2] = readMark(mark + '.bat');
   assert.ok(!fs.existsSync(dir2), 'folder deleted');
 
+  // "like the original ExeMerger": everything starts in the folder the .exe was opened from
+  const out3 = path.join(base, 'Heredada.exe');
+  const here = path.join(base, 'donde está el exe');
+  fs.mkdirSync(here);
+  await build([{ path: app, kind: 'dir', mode: 'contents' }], { output: out3, also: [{ path: 'marca.ps1', show: 'hidden' }], behavior: { dir: 'temp', folder: 'ems-test-cwd', mode: 'clean', wait: true, workdir: 'inherit' } });
+  assert.equal((await native.readPackage(out3)).config.workdir, 'inherit');
+  fs.rmSync(mark + '.ps1', { force: true });
+  const r3 = spawnSync(out3, [], { cwd: here, env: { ...process.env, PROBE_OUT: probe, MARK_OUT: mark }, timeout: 60000 });
+  assert.equal(r3.status, 0);
+  assert.equal(readProbe(probe).cwd.toLowerCase(), here.toLowerCase(), 'main program starts where the .exe was opened');
+  assert.ok(await waitFor(() => fs.existsSync(mark + '.ps1'), 20000));
+  assert.equal(readMark(mark + '.ps1')[0].toLowerCase(), here.toLowerCase(), 'the script too');
+
   // validation
   await assert.rejects(build([{ path: app, kind: 'dir', mode: 'contents' }], { output: path.join(base, 'mal.exe'), also: [{ path: 'no-existe.bat' }] }), /no-existe\.bat.*no está entre los archivos/);
 });
@@ -481,9 +494,13 @@ test('dotnet: writes an ExeMerger project (csproj, Program.cs, installer.zip, bu
   const listed = await native.listZip(path.join(proj, 'installer.zip'));
   assert.ok(listed.files.some((f) => f.p === 'Probe.exe'));
   const withAlso = dotnet.programCs({ main: 'a.exe', folder: 'F', also: [{ path: 'sub/x.bat', show: 'hidden' }] });
-  assert.match(withAlso, /StartExtra\(Path\.Combine\(extractPath, @"sub\\x\.bat"\), ProcessWindowStyle\.Hidden\);\s+Process\.Start\(psi\)/);
+  assert.match(withAlso, /StartExtra\(Path\.Combine\(extractPath, @"sub\\x\.bat"\), ProcessWindowStyle\.Hidden, true\);\s+Process\.Start\(psi\)/);
   assert.match(withAlso, /static void StartExtra/);
   assert.doesNotMatch(dotnet.programCs({ main: 'a.exe', folder: 'F' }), /StartExtra/);
+  assert.match(dotnet.programCs({ main: 'a.exe', folder: 'F' }), /WorkingDirectory = Path\.GetDirectoryName\(exeFilePath\)/);
+  const inh = dotnet.programCs({ main: 'a.exe', folder: 'F', workdir: 'inherit', also: [{ path: 'x.ps1' }] });
+  assert.doesNotMatch(inh, /WorkingDirectory = Path\.GetDirectoryName\(exeFilePath\)/);
+  assert.match(inh, /ProcessWindowStyle\.Normal, false\)/);
   const orig = dotnet.programCs({ main: 'installer.exe', folder: 'InstallerFiles', original: true });
   assert.ok(orig.includes('Process.Start(exeFilePath);'));
 });

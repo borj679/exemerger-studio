@@ -39,6 +39,7 @@ También puedes descargar el .exe directamente desde [Releases](https://github.c
 - **Instalado**: se queda en `%LOCALAPPDATA%\<Nombre>`.
 - Opciones detalladas: ruta personalizada (admite `%VARIABLES%`), esperar al programa y devolver su código de salida, pasar argumentos, ventana oculta/minimizada/maximizada, ventana de progreso y avisos de error.
 - **Abrir también a la vez**: debajo del programa principal puedes añadir otros archivos del paquete (scripts `.bat`/`.cmd`/`.ps1`, otros programas o cualquier documento) que se abrirán al mismo tiempo, cada uno en ventana normal, minimizada u oculta. Se abren en su propia carpeta y sin argumentos. Si el .exe espera al programa y borra la carpeta al cerrar, también espera a que terminen estos. Funciona con los dos motores.
+- **Carpeta de trabajo** (en Opciones detalladas): la carpeta "actual" del programa y de los scripts. Por defecto es la carpeta de cada archivo extraído. Con "Desde donde se abre el .exe (como ExeMerger original)", las rutas relativas apuntan a la carpeta donde está tu .exe, igual que en el ExeMerger original; el preset "ExeMerger clásico" la usa.
 - El programa recibe las variables `EXEMERGER_DIR` (carpeta extraída) y `EXEMERGER_EXE` (ruta del .exe).
 - El principal puede ser `.exe`, `.bat`, `.cmd`, `.ps1`, `.msi`…
 

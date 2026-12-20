@@ -43,6 +43,7 @@ typedef struct {
     wchar_t mode[32];
     wchar_t show[16];
     wchar_t id[128];
+    wchar_t cwd[16];   /* "package": the file's own folder; "inherit": where the .exe was opened (original ExeMerger) */
     int passArgs;
     int unique;
     int wait;
@@ -204,6 +205,7 @@ static void ParseConfig(const char *data, size_t size)
                 else if (!strcmp(key, "mode")) Utf8ToWide(val, vlen, g_cfg.mode, 32);
                 else if (!strcmp(key, "show")) Utf8ToWide(val, vlen, g_cfg.show, 16);
                 else if (!strcmp(key, "id")) Utf8ToWide(val, vlen, g_cfg.id, 128);
+                else if (!strcmp(key, "cwd")) Utf8ToWide(val, vlen, g_cfg.cwd, 16);
                 else if (!strcmp(key, "passargs")) g_cfg.passArgs = Flag(flagBuf);
                 else if (!strcmp(key, "unique")) g_cfg.unique = Flag(flagBuf);
                 else if (!strcmp(key, "wait")) g_cfg.wait = Flag(flagBuf);
@@ -452,7 +454,8 @@ static BOOL StartFile(const wchar_t *path, const wchar_t *params, int show, HAND
     sei.lpVerb = L"open";
     sei.lpFile = runFile;
     sei.lpParameters = (runParams && runParams[0]) ? runParams : NULL;
-    sei.lpDirectory = workDir;
+    /* "inherit" keeps the current folder of the launcher, like the original ExeMerger */
+    sei.lpDirectory = wcscmp(g_cfg.cwd, L"inherit") ? workDir : NULL;
     sei.nShow = show;
     if (!ShellExecuteExW(&sei)) return FALSE;
     if (process) *process = sei.hProcess;

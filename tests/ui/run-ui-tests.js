@@ -170,6 +170,10 @@ const count = (sel) => page.locator(sel).count();
 
   await step('presets de comportamiento y opciones detalladas', async () => {
     await page.click('[data-preset="classic"]');
+    assert.equal(await page.inputValue('#fCwd'), 'inherit', 'el clásico trabaja desde donde se abre el .exe');
+    await page.click('[data-preset="fast"]');
+    assert.equal(await page.inputValue('#fCwd'), 'package');
+    await page.click('[data-preset="classic"]');
     await page.click('#advBehavior summary');
     assert.equal(await page.inputValue('#fFolder'), 'InstallerFiles');
     assert.equal(await page.inputValue('#fMode'), 'clean');
