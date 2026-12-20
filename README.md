@@ -10,7 +10,7 @@ Abre **cmd** y pega:
 curl -fsSL https://raw.githubusercontent.com/borj679/exemerger-studio/main/install.cmd -o "%TEMP%\exemerger-install.cmd" && "%TEMP%\exemerger-install.cmd"
 ```
 
-Descarga la versión de tu PC (x64 o ARM64), la deja en `%LOCALAPPDATA%\Programs\ExeMerger Studio`, crea accesos directos en el escritorio y en el menú Inicio, y la abre. Para actualizar, vuelve a ejecutar el mismo comando. Para desinstalar, borra esa carpeta y los dos accesos directos.
+Descarga la versión de tu PC (x64 o ARM64), la descomprime en `%LOCALAPPDATA%\Programs\ExeMerger Studio`, crea accesos directos en el escritorio y en el menú Inicio, y la abre. Para actualizar, vuelve a ejecutar el mismo comando. Para desinstalar, borra esa carpeta y los dos accesos directos.
 
 También puedes descargar el .exe directamente desde [Releases](https://github.com/borj679/exemerger-studio/releases/latest): es portable y no necesita instalarse.
 
@@ -38,7 +38,7 @@ También puedes descargar el .exe directamente desde [Releases](https://github.c
 - **Sin rastro**: carpeta temporal única que se borra al cerrar el programa.
 - **Instalado**: se queda en `%LOCALAPPDATA%\<Nombre>`.
 - Opciones detalladas: ruta personalizada (admite `%VARIABLES%`), esperar al programa y devolver su código de salida, pasar argumentos, ventana oculta/minimizada/maximizada, ventana de progreso y avisos de error.
-- **Abrir también a la vez**: debajo del programa principal puedes añadir otros archivos del paquete (scripts `.bat`/`.cmd`/`.ps1`, otros programas o cualquier documento) que se abrirán al mismo tiempo, cada uno en ventana normal, minimizada u oculta. Se abren en su propia carpeta y sin argumentos. Si el .exe espera al programa y borra la carpeta al cerrar, también espera a que terminen estos. Funciona con los dos motores.
+- **Abrir también a la vez**: debajo del programa principal puedes añadir otros archivos del paquete (scripts `.bat`/`.cmd`/`.ps1`, otros programas o cualquier documento) que se abrirán justo después del principal, cada uno en ventana normal, minimizada u oculta. Con el botón de ajustes de cada uno puedes darle **argumentos** (por ejemplo `-RgPath "%EXEMERGER_DIR%\bin\rg.exe"`) y su **carpeta de trabajo** (su propia carpeta, la raíz del paquete o cualquier carpeta del paquete, como `core`). Los `.ps1` se ejecutan con `powershell.exe -NoProfile -ExecutionPolicy Bypass -File`. Si el .exe espera al programa y borra la carpeta al cerrar, también espera a que terminen estos. Funciona con los dos motores.
 - **Carpeta de trabajo** (en Opciones detalladas): la carpeta "actual" del programa y de los scripts. Por defecto es la carpeta de cada archivo extraído. Con "Desde donde se abre el .exe (como ExeMerger original)", las rutas relativas apuntan a la carpeta donde está tu .exe, igual que en el ExeMerger original; el preset "ExeMerger clásico" la usa.
 - El programa recibe las variables `EXEMERGER_DIR` (carpeta extraída) y `EXEMERGER_EXE` (ruta del .exe).
 - El principal puede ser `.exe`, `.bat`, `.cmd`, `.ps1`, `.msi`…

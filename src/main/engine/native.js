@@ -67,7 +67,11 @@ async function applyResources(exe, { iconPath, version = {}, admin, name, output
 const SHOW_CODES = { normal: 'n', hidden: 'h', min: 'm' };
 const MAX_ALSO = 32;
 
-/** Files opened at the same time as the main program: [{ path, show: normal|hidden|min }]. */
+/**
+ * Files opened at the same time as the main program:
+ * [{ path, show: normal|hidden|min, args, workdir }]
+ * workdir: '' = the file's own folder, '.' = root of the package, or a folder of the package.
+ */
 function normalizeAlso(list) {
   const seen = new Set();
   const out = [];
@@ -75,7 +79,14 @@ function normalizeAlso(list) {
     const p = String((a && a.path) || a || '').replace(/\\/g, '/').replace(/^\/+/, '');
     if (!p || seen.has(p.toLowerCase())) continue;
     seen.add(p.toLowerCase());
-    out.push({ path: p, show: SHOW_CODES[a && a.show] ? a.show : 'normal' });
+    let workdir = String((a && a.workdir) || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').replace(/[\r\n|]/g, '');
+    if (workdir.split('/').some((s) => s === '..')) workdir = '';
+    out.push({
+      path: p,
+      show: SHOW_CODES[a && a.show] ? a.show : 'normal',
+      args: String((a && a.args) || '').replace(/[\r\n]+/g, ' ').trim(),
+      workdir: workdir === '' && a && a.workdir === '.' ? '.' : workdir,
+    });
   }
   return out;
 }
@@ -85,8 +96,15 @@ function checkAlso(also, entries, main) {
   const list = normalizeAlso(also);
   if (list.length > MAX_ALSO) throw new Error(`Como mucho se pueden abrir ${MAX_ALSO} archivos a la vez que el programa principal.`);
   const names = new Set(entries.filter((e) => !e.isDir).map((e) => e.archivePath.toLowerCase()));
+  const dirs = new Set(['.']);
+  for (const e of entries) {
+    const parts = e.archivePath.split('/');
+    for (let i = 1; i < parts.length; i++) dirs.add(parts.slice(0, i).join('/').toLowerCase());
+    if (e.isDir) dirs.add(e.archivePath.replace(/\/+$/, '').toLowerCase());
+  }
   for (const a of list) {
     if (!names.has(a.path.toLowerCase())) throw new Error(`"${a.path}" está marcado para abrirse a la vez, pero no está entre los archivos del paquete.`);
+    if (a.workdir && !dirs.has(a.workdir.toLowerCase())) throw new Error(`La carpeta de trabajo "${a.workdir}" de ${a.path} no existe en el paquete.`);
   }
   return list.filter((a) => a.path.toLowerCase() !== String(main || '').toLowerCase());
 }
@@ -111,7 +129,10 @@ function configText(cfg) {
     ['progress', flag(cfg.progress)],
     ['id', clean(cfg.id)],
   ];
-  for (const a of normalizeAlso(cfg.also)) lines.push(['also', `${SHOW_CODES[a.show] || 'n'}|${clean(a.path)}`]);
+  for (const a of normalizeAlso(cfg.also)) {
+    const extra = a.workdir || a.args ? `|${a.workdir}|${clean(a.args)}` : '';
+    lines.push(['also', `${SHOW_CODES[a.show] || 'n'}|${clean(a.path)}${extra}`]);
+  }
   return lines.map(([k, v]) => `${k}=${v}`).join('\n') + '\n';
 }
 
@@ -125,7 +146,17 @@ function parseConfigText(text) {
     const k = line.slice(0, i);
     const v = line.slice(i + 1);
     if (k === 'also') {
-      if (v[1] === '|') also.push({ path: v.slice(2), show: SHOW_NAMES[v[0]] || 'normal' });
+      if (v[1] === '|') {
+        const rest = v.slice(2);
+        const b1 = rest.indexOf('|');
+        const b2 = b1 < 0 ? -1 : rest.indexOf('|', b1 + 1);
+        also.push({
+          path: b1 < 0 ? rest : rest.slice(0, b1),
+          show: SHOW_NAMES[v[0]] || 'normal',
+          args: b2 < 0 ? '' : rest.slice(b2 + 1),
+          workdir: b1 < 0 ? '' : rest.slice(b1 + 1, b2 < 0 ? undefined : b2),
+        });
+      }
     } else cfg[k] = v;
   }
   const flag = (v) => v === '1';
@@ -266,6 +297,12 @@ async function buildNative(opts, hooks = {}) {
   try {
     onProgress({ phase: 'resources', done: 0, total: 1 });
     const stubCopy = path.join(work, 'launcher.exe');
+    if (!fs.existsSync(stubPath(arch)) || !fs.existsSync(rceditPath())) {
+      throw new Error(
+        `No se encuentra un archivo interno de la app (${path.basename(fs.existsSync(stubPath(arch)) ? rceditPath() : stubPath(arch))}). ` +
+          'Cierra todas las ventanas de ExeMerger Studio y vuelve a abrirla. Si sigue pasando, mira si tu antivirus lo ha puesto en cuarentena.'
+      );
+    }
     await fs.promises.copyFile(stubPath(arch), stubCopy);
     await applyResources(stubCopy, {
       iconPath: opts.iconPath,

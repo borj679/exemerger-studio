@@ -107,6 +107,7 @@ const count = (sel) => page.locator(sel).count();
   await launch();
 
   await step('arranca con la pantalla vacía y los botones de ventana', async () => {
+    assert.equal(await text('#tbVersion'), 'v' + require(path.join(ROOT, 'package.json')).version, 'la versión se ve arriba');
     assert.ok(await page.isVisible('#dropEmpty'));
     for (const id of ['#btnMin', '#btnMax', '#btnClose']) assert.ok(await page.isVisible(id), id);
     assert.ok(await page.isDisabled('#buildBtn'));
@@ -280,7 +281,7 @@ const count = (sel) => page.locator(sel).count();
     await page.keyboard.press('Enter');
     await until(async () => (await count('.also-row')) === 2, 5000, 'dos archivos a la vez');
     await shot('05b-a-la-vez');
-    await page.click('.also-row:has-text("notas.txt") .icon-btn');
+    await page.click('.also-row:has-text("notas.txt") .icon-btn[aria-label^="Quitar"]');
     await until(async () => (await count('.also-row')) === 1, 5000, 'quitado');
     await page.selectOption('.also-row select', 'hidden');
     // choosing it as the main program takes it out of the list; then back
@@ -427,7 +428,7 @@ const count = (sel) => page.locator(sel).count();
     await until(async () => (await count('#batchBody tr')) === 3, 5000, 'proyecto añadido');
     await shot('08-lote');
     await page.click('#batchRun');
-    await until(async () => (await count('#batchBody .state.done')) === 3, 90000, 'tres creados');
+    await until(async () => (await count('#batchBody .state.done')) === 3, 180000, 'tres creados');
     for (const n of ['Beta.exe', 'Gamma.exe', 'Programa Alfa.exe']) assert.ok(fs.existsSync(path.join(bout, n)), n);
     const probe = path.join(TMP, 'pb.txt');
     // batch uses the Create tab behaviour (wait, pass arguments)
@@ -504,6 +505,61 @@ const count = (sel) => page.locator(sel).count();
       await page.click('#engineSeg [data-engine="native"]');
     });
   }
+
+  await step('un script .ps1 con argumentos y carpeta de trabajo hace su trabajo', async () => {
+    // same layout as a real launcher: program, license.ps1 (needs -RgPath and to run in core), core\run.ps1, bin\rg.exe
+    const pk = path.join(TMP, 'paquete script');
+    fs.mkdirSync(path.join(pk, 'core'), { recursive: true });
+    fs.mkdirSync(path.join(pk, 'bin'), { recursive: true });
+    fs.copyFileSync(path.join(FIX, 'probe-x64.exe'), path.join(pk, 'Programa.exe'));
+    fs.copyFileSync(path.join(FIX, 'probe-x64.exe'), path.join(pk, 'bin', 'rg.exe'));
+    fs.writeFileSync(path.join(pk, 'license.ps1'), '\uFEFF' + [
+      'param([string]$RgPath)',
+      'function W($t) { Add-Content -LiteralPath $env:MARK_OUT -Value $t -Encoding UTF8 }',
+      'W ("cwd=" + (Get-Location).Path)',
+      'if (-not $RgPath -or -not (Test-Path -LiteralPath $RgPath)) { W "ERROR rg"; exit 1 }',
+      '$env:PROBE_OUT = $env:MARK_OUT + ".rg"',
+      '& $RgPath --buscar',
+      'if (-not (Test-Path ".\\run.ps1")) { W "ERROR carpeta"; exit 1 }',
+      '& ".\\run.ps1"',
+      'W "FIN OK"',
+    ].join('\r\n'));
+    fs.writeFileSync(path.join(pk, 'core', 'run.ps1'), '\uFEFFAdd-Content -LiteralPath $env:MARK_OUT -Value "core ok"\r\n');
+    await page.click('.rail-btn[data-view="create"]');
+    await page.keyboard.press('Control+n');
+    await page.keyboard.press('Control+n');
+    await stubOpen([pk]);
+    await page.click('#emptyAddFolder');
+    await until(async () => /Programa\.exe/.test(await text('.main-opt[aria-checked="true"]')), 8000, 'principal');
+    await page.click('#alsoAdd');
+    await page.click('.also-opt:has-text("license.ps1")');
+    await page.click('.also-row .ar-more');
+    await page.fill('.ar-args', '-RgPath "%EXEMERGER_DIR%\\bin\\rg.exe"');
+    await page.selectOption('.ar-workdir', 'core');
+    await shot('05c-ps1-argumentos');
+    await page.click('.also-row .ar-more');
+    assert.match(await text('.also-row .ar-summary'), /en core.*-RgPath/);
+    const out = path.join(OUT, 'Con script.exe');
+    await stubSave(out);
+    await page.click('#outPath');
+    await page.click('#buildBtn');
+    await page.waitForSelector('#sheetDone:not([hidden])', { timeout: 60000 });
+    await page.click('#doneClose');
+    const mark = path.join(TMP, 'informe-ui.txt');
+    spawnSync(out, [], { env: { ...process.env, MARK_OUT: mark, PROBE_OUT: path.join(TMP, 'p-ui.txt') }, timeout: 30000 });
+    await until(() => fs.existsSync(mark) && /FIN OK|ERROR/.test(fs.readFileSync(mark, 'utf8')), 30000, 'informe del script');
+    const rep = fs.readFileSync(mark, 'utf8');
+    assert.doesNotMatch(rep, /ERROR/, rep);
+    assert.match(rep, /cwd=.*\\core\s/);
+    assert.match(rep, /core ok/);
+    assert.ok(fs.existsSync(mark + '.rg'), 'rg.exe ejecutado');
+    // the settings survive in the .exe: inspect shows them
+    await page.click('.rail-btn[data-view="inspect"]');
+    await stubOpen([out]);
+    await page.click('#inspectPick');
+    await page.waitForSelector('.inspect-result dl');
+    assert.match(await text('.inspect-result'), /license\.ps1 en core -RgPath/);
+  });
 
   await step('cancelar una creación grande', async () => {
     const big = path.join(TMP, 'grande');

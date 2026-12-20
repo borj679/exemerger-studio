@@ -139,28 +139,33 @@ function alsoCs(also, indent, inherit) {
   const list = normalizeAlso(also);
   if (!list.length) return '';
   const style = { normal: 'Normal', hidden: 'Hidden', min: 'Minimized' };
+  const dir = (a) => (a.workdir === '.' ? 'extractPath' : a.workdir ? `Path.Combine(extractPath, ${csString(a.workdir.replace(/\//g, '\\'))})` : inherit ? 'null' : '""');
   return list
-    .map((a) => `${indent}StartExtra(Path.Combine(extractPath, ${csString(a.path.replace(/\//g, '\\'))}), ProcessWindowStyle.${style[a.show]}, ${inherit ? 'false' : 'true'});`)
+    .map((a) => `${indent}StartExtra(Path.Combine(extractPath, ${csString(a.path.replace(/\//g, '\\'))}), ProcessWindowStyle.${style[a.show]}, ${dir(a)}, ${csString(a.args)});`)
     .join('\n') + '\n';
 }
 
 const START_EXTRA_CS = `
         // Opens a file of the package at the same time as the main program.
-        static void StartExtra(string path, ProcessWindowStyle style, bool ownFolder)
+        // workDir: null = keep the current folder, "" = the file's own folder.
+        // args may use %EXEMERGER_DIR% and other environment variables.
+        static void StartExtra(string path, ProcessWindowStyle style, string workDir, string args)
         {
             try
             {
                 if (!File.Exists(path)) return;
+                args = Environment.ExpandEnvironmentVariables(args);
                 var psi = new ProcessStartInfo(path)
                 {
                     UseShellExecute = true,
-                    WindowStyle = style
+                    WindowStyle = style,
+                    Arguments = args
                 };
-                if (ownFolder) psi.WorkingDirectory = Path.GetDirectoryName(path);
+                if (workDir != null) psi.WorkingDirectory = workDir == "" ? Path.GetDirectoryName(path) : workDir;
                 if (path.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase))
                 {
                     psi.FileName = "powershell.exe";
-                    psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -File \\"" + path + "\\"";
+                    psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -File \\"" + path + "\\" " + args;
                 }
                 Process.Start(psi);
             }
@@ -230,7 +235,8 @@ namespace UnzipAndRunInstaller
 
                 if (File.Exists(exeFilePath))
                 {
-${alsoCs(extras, '                    ', inherit)}                    Process.Start(exeFilePath);
+                    Process.Start(exeFilePath);
+${alsoCs(extras, '                    ', inherit)}
                 }
                 else
                 {
@@ -294,7 +300,8 @@ namespace UnzipAndRunInstaller
                 psi.UseShellExecute = args.Length == 0;
                 Environment.SetEnvironmentVariable("EXEMERGER_DIR", extractPath);
                 Environment.SetEnvironmentVariable("EXEMERGER_EXE", Environment.ProcessPath);
-${alsoCs(extras, '                ', inherit)}                Process.Start(psi);
+                Process.Start(psi);
+${alsoCs(extras, '                ', inherit)}
                 return 0;
             }
             catch (Exception ex)

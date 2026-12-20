@@ -99,6 +99,47 @@ function addMarkers(app) {
   fs.writeFileSync(path.join(app, 'scripts ñ', 'marca.bat'), '@echo off\r\nping -n 2 127.0.0.1 >nul\r\n>"%MARK_OUT%.bat" echo %CD%^|%EXEMERGER_DIR%\r\n');
   fs.writeFileSync(path.join(app, 'marca.ps1'), 'Set-Content -LiteralPath ($env:MARK_OUT + ".ps1") -Value ((Get-Location).Path + "|" + $env:EXEMERGER_DIR) -Encoding UTF8\r\n');
 }
+/**
+ * A package like a real one: the program, plus a license.ps1 that needs
+ * -RgPath, runs bin\rg.exe and calls core\run.ps1 with a relative path
+ * (so it only works when its current folder is "core").
+ */
+function makeScriptedApp(base) {
+  const app = path.join(base, 'paquete');
+  fs.mkdirSync(path.join(app, 'core'), { recursive: true });
+  fs.mkdirSync(path.join(app, 'bin'), { recursive: true });
+  fs.copyFileSync(path.join(FIX, 'probe-x64.exe'), path.join(app, 'Programa.exe'));
+  fs.copyFileSync(path.join(FIX, 'probe-x64.exe'), path.join(app, 'bin', 'rg.exe'));
+  const bom = '\uFEFF';
+  fs.writeFileSync(path.join(app, 'license.ps1'), bom + [
+    'param([string]$RgPath)',
+    'function W($t) { Add-Content -LiteralPath $env:MARK_OUT -Value $t -Encoding UTF8 }',
+    'W ("cwd=" + (Get-Location).Path)',
+    'if (-not $RgPath) { W "ERROR falta RgPath"; exit 1 }',
+    'if (-not (Test-Path -LiteralPath $RgPath)) { W "ERROR no existe $RgPath"; exit 1 }',
+    '$env:PROBE_OUT = $env:MARK_OUT + ".rg"',
+    '& $RgPath --buscar "algo"',
+    'if (-not (Test-Path ".\\run.ps1")) { W "ERROR carpeta actual"; exit 1 }',
+    '& ".\\run.ps1"',
+    'W "FIN OK"',
+  ].join('\r\n') + '\r\n');
+  fs.writeFileSync(path.join(app, 'core', 'run.ps1'), bom + 'Add-Content -LiteralPath $env:MARK_OUT -Value ("core=" + $PSScriptRoot) -Encoding UTF8\r\n');
+  return app;
+}
+const LICENSE_ALSO = [{ path: 'license.ps1', show: 'hidden', workdir: 'core', args: '-RgPath "%EXEMERGER_DIR%\\bin\\rg.exe"' }];
+
+async function checkScripted(mark, probe, dirName) {
+  assert.ok(await waitFor(() => fs.existsSync(mark) && /FIN OK|ERROR/.test(fs.readFileSync(mark, 'utf8')), 30000), 'the script wrote its report');
+  const rep = fs.readFileSync(mark, 'utf8').replace(/\uFEFF/g, '');
+  assert.doesNotMatch(rep, /ERROR/, rep);
+  assert.match(rep, /FIN OK/);
+  const cwd = /cwd=(.*)/.exec(rep)[1].trim();
+  assert.equal(path.basename(cwd), 'core', 'the script runs in core');
+  if (dirName) assert.equal(path.basename(path.dirname(cwd)), dirName);
+  assert.match(rep, /core=.*core/);
+  assert.ok(fs.existsSync(probe), 'main program opened');
+  assert.deepEqual(readProbe(mark + '.rg').args, ['--buscar', 'algo'], 'rg.exe ran with its arguments');
+}
 const readMark = (f) => fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '').trim().split('|');
 
 /* ------------------------------------------------------------ files.js */
@@ -272,7 +313,7 @@ test('native: other files open at the same time as the main program', async () =
   // without waiting: everything starts and the launcher returns
   const target = path.join(base, 'x');
   await build([{ path: app, kind: 'dir', mode: 'contents' }], { output: out, also, behavior: { dir: 'custom', folder: target, mode: 'clean', passArgs: true } });
-  assert.deepEqual((await native.readPackage(out)).config.also, also);
+  assert.deepEqual((await native.readPackage(out)).config.also, also.map((a) => ({ ...a, args: '', workdir: '' })));
   const probe = path.join(base, 'p.txt');
   run(out, ['uno'], { PROBE_OUT: probe, MARK_OUT: mark });
   assert.ok(await waitFor(() => fs.existsSync(probe) && fs.existsSync(mark + '.bat') && fs.existsSync(mark + '.ps1'), 20000), 'main program and both scripts ran');
@@ -309,6 +350,28 @@ test('native: other files open at the same time as the main program', async () =
 
   // validation
   await assert.rejects(build([{ path: app, kind: 'dir', mode: 'contents' }], { output: path.join(base, 'mal.exe'), also: [{ path: 'no-existe.bat' }] }), /no-existe\.bat.*no está entre los archivos/);
+});
+
+test('native: a script opened at the same time gets its arguments and working folder (and does its job)', async () => {
+  const base = dir('scripted');
+  const app = makeScriptedApp(base);
+  const out = path.join(base, 'Lanzador.exe');
+  const { entries } = await files.collectEntries([{ path: app, kind: 'dir', mode: 'contents' }]);
+  await native.buildNative({ entries, main: 'Programa.exe', name: 'Lanzador', arch: 'x64', iconPath: ICON, version: {}, behavior: { dir: 'temp', folder: 'ems-test-scripted', mode: 'clean', errors: false }, output: out, also: LICENSE_ALSO });
+  assert.deepEqual((await native.readPackage(out)).config.also, LICENSE_ALSO);
+  const mark = path.join(base, 'informe.txt');
+  const probe = path.join(base, 'p.txt');
+  run(out, [], { MARK_OUT: mark, PROBE_OUT: probe });
+  await checkScripted(mark, probe, 'ems-test-scripted');
+  // without arguments and folder the same script fails: this is what has to be set
+  const out2 = path.join(base, 'SinArgs.exe');
+  await native.buildNative({ entries, main: 'Programa.exe', name: 'SinArgs', arch: 'x64', iconPath: ICON, version: {}, behavior: { dir: 'temp', folder: 'ems-test-scripted2', mode: 'clean', errors: false }, output: out2, also: [{ path: 'license.ps1', show: 'hidden' }] });
+  const mark2 = path.join(base, 'informe2.txt');
+  run(out2, [], { MARK_OUT: mark2, PROBE_OUT: probe });
+  assert.ok(await waitFor(() => fs.existsSync(mark2) && /ERROR/.test(fs.readFileSync(mark2, 'utf8')), 30000));
+  // a working folder that is not in the package is refused
+  await assert.rejects(native.buildNative({ entries, main: 'Programa.exe', name: 'X', arch: 'x64', behavior: {}, output: path.join(base, 'x.exe'), also: [{ path: 'license.ps1', workdir: 'nada' }] }), /carpeta de trabajo "nada"/);
+  for (const f of ['ems-test-scripted', 'ems-test-scripted2']) await waitFor(() => { try { fs.rmSync(path.join(os.tmpdir(), f), { recursive: true, force: true }); return true; } catch { return false; } });
 });
 
 test('native: without wait the launcher returns at once and the program keeps running', async () => {
@@ -494,15 +557,29 @@ test('dotnet: writes an ExeMerger project (csproj, Program.cs, installer.zip, bu
   const listed = await native.listZip(path.join(proj, 'installer.zip'));
   assert.ok(listed.files.some((f) => f.p === 'Probe.exe'));
   const withAlso = dotnet.programCs({ main: 'a.exe', folder: 'F', also: [{ path: 'sub/x.bat', show: 'hidden' }] });
-  assert.match(withAlso, /StartExtra\(Path\.Combine\(extractPath, @"sub\\x\.bat"\), ProcessWindowStyle\.Hidden, true\);\s+Process\.Start\(psi\)/);
+  assert.match(withAlso, /Process\.Start\(psi\);\s+StartExtra\(Path\.Combine\(extractPath, @"sub\\x\.bat"\), ProcessWindowStyle\.Hidden, "", @""\);/, 'main program first');
   assert.match(withAlso, /static void StartExtra/);
   assert.doesNotMatch(dotnet.programCs({ main: 'a.exe', folder: 'F' }), /StartExtra/);
   assert.match(dotnet.programCs({ main: 'a.exe', folder: 'F' }), /WorkingDirectory = Path\.GetDirectoryName\(exeFilePath\)/);
   const inh = dotnet.programCs({ main: 'a.exe', folder: 'F', workdir: 'inherit', also: [{ path: 'x.ps1' }] });
   assert.doesNotMatch(inh, /WorkingDirectory = Path\.GetDirectoryName\(exeFilePath\)/);
-  assert.match(inh, /ProcessWindowStyle\.Normal, false\)/);
+  assert.match(inh, /ProcessWindowStyle\.Normal, null, @""\)/);
   const orig = dotnet.programCs({ main: 'installer.exe', folder: 'InstallerFiles', original: true });
   assert.ok(orig.includes('Process.Start(exeFilePath);'));
+});
+
+test('dotnet: a script opened at the same time gets its arguments and working folder (needs DOTNET_TEST_DIR)', { skip: !process.env.DOTNET_TEST_DIR, timeout: 600000 }, async () => {
+  const base = dir('dnscripted');
+  const app = makeScriptedApp(base);
+  const det = await dotnet.detect(process.env.DOTNET_TEST_DIR);
+  const { entries } = await files.collectEntries([{ path: app, kind: 'dir', mode: 'contents' }]);
+  const out = path.join(base, 'Lanzador NET.exe');
+  await dotnet.buildDotnet({ entries, main: 'Programa.exe', name: 'Lanzador NET', output: out, dotnet: det, runtime: 'win-x64', selfContained: true, trimmed: true, folder: 'ems-test-dnscripted', also: LICENSE_ALSO });
+  const mark = path.join(base, 'informe.txt');
+  const probe = path.join(base, 'p.txt');
+  run(out, [], { MARK_OUT: mark, PROBE_OUT: probe });
+  await checkScripted(mark, probe, 'ems-test-dnscripted');
+  await waitFor(() => { try { fs.rmSync(path.join(os.tmpdir(), 'ems-test-dnscripted'), { recursive: true, force: true }); return true; } catch { return false; } });
 });
 
 test('dotnet: full dotnet publish build runs (needs DOTNET_TEST_DIR)', { skip: !process.env.DOTNET_TEST_DIR, timeout: 600000 }, async () => {

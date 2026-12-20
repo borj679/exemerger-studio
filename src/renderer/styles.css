@@ -94,6 +94,7 @@ kbd { font-family: var(--font-ui); font-size: 11px; color: var(--ink-3); border:
 }
 .tb-brand { display: flex; align-items: center; gap: 9px; font-family: var(--font-display); font-weight: 650; font-size: 14px; letter-spacing: -.01em; }
 .tb-brand img { border-radius: 5px; }
+.tb-version { font-family: var(--font-ui); font-weight: 600; font-size: 11px; letter-spacing: 0; color: var(--ink-3); border: 1px solid var(--line-2); border-radius: 999px; padding: 1px 7px; font-variant-numeric: tabular-nums; }
 .tb-project { color: var(--ink-3); font-size: 12.5px; display: flex; align-items: center; gap: 8px; max-width: 40vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tb-project b { color: var(--ink-2); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .tb-project .dirty { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); flex: none; }
@@ -327,6 +328,13 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
 .also-row .ar-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; font-size: 13px; }
 .also-row .ar-name small { display: block; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-3); font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
 .also-row .ar-missing { color: var(--danger); }
+.also-row .ar-summary { color: var(--accent); }
+.also-row .ar-more.set { color: var(--accent); }
+.also-row .ar-more[aria-expanded='true'] { background: var(--surface-3); color: var(--ink); }
+.also-item.open .also-row { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.ar-details { border: 1px solid var(--line); border-top: 0; border-left: 3px solid var(--accent); border-radius: 0 0 9px 9px; background: var(--surface-2); padding: 2px 10px 10px; }
+.ar-details .field { margin-top: 8px; }
+.ar-details .ar-args { font-family: var(--font-mono); font-size: 12px; }
 .also-row select { width: auto; height: 28px; padding: 0 26px 0 8px; font-size: 12px; flex: none; }
 .also-add { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 6px; height: 32px; border-radius: 9px; border: 1px dashed var(--line-2); background: transparent; color: var(--ink-2); font-weight: 550; font-size: 12.5px; }
 .also-add:hover { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }

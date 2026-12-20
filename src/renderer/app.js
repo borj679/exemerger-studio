@@ -104,7 +104,7 @@ function mergeProject(p) {
     behavior: { ...d.behavior, ...(p.behavior || {}) },
     dotnet: { ...d.dotnet, ...(p.dotnet || {}) },
     items: (p.items || []).map((i) => ({ mode: 'contents', dest: '', ...i })),
-    also: Array.isArray(p.also) ? p.also.filter((a) => a && a.path).map((a) => ({ show: 'normal', ...a })) : [],
+    also: Array.isArray(p.also) ? p.also.filter((a) => a && a.path).map((a) => ({ show: 'normal', args: '', workdir: '', ...a })) : [],
   };
 }
 
@@ -484,24 +484,70 @@ function packageFiles() {
   return [...all.filter((f) => f.launch), ...all.filter((f) => !f.launch)];
 }
 
+/** Folders of the package, for the working folder of each extra file. */
+function packageDirs() {
+  const s = state.scan;
+  const dirs = new Set();
+  if (s) {
+    for (const e of s.preview) {
+      const parts = e.p.split('/');
+      for (let i = 1; i < parts.length; i++) dirs.add(parts.slice(0, i).join('/'));
+      if (e.d) dirs.add(e.p.replace(/\/+$/, ''));
+    }
+  }
+  return [...dirs].sort((x, y) => x.localeCompare(y));
+}
+
+const alsoOpen = new Set();
+
 function renderAlso() {
   const p = state.project;
   const list = $('#alsoList');
   list.textContent = '';
   const known = state.scan && !state.scan.truncated ? new Set(state.scan.preview.map((e) => e.p.toLowerCase())) : null;
+  const dirs = packageDirs();
   p.also.forEach((a, i) => {
+    a.args = a.args || '';
+    a.workdir = a.workdir || '';
     const dir = a.path.includes('/') ? dirname(a.path) + '/' : '';
     const missing = known && !known.has(a.path.toLowerCase());
     const sel = el('select', { 'aria-label': 'Cómo se abre ' + basename(a.path), title: 'Cómo se abre' });
     for (const [v, t] of ALSO_SHOW) sel.append(el('option', { value: v, text: t }));
     sel.value = a.show || 'normal';
     sel.onchange = () => { a.show = sel.value; changed(); };
+    const key = a.path.toLowerCase();
+    const open = alsoOpen.has(key);
+    const more = el('button', { class: 'icon-btn ar-more' + (a.args || a.workdir ? ' set' : ''), title: 'Argumentos y carpeta de trabajo', 'aria-label': 'Argumentos y carpeta de trabajo de ' + basename(a.path), 'aria-expanded': String(open) }, icon('sliders'));
+    more.onclick = () => { open ? alsoOpen.delete(key) : alsoOpen.add(key); renderAlso(); };
     const rm = el('button', { class: 'icon-btn', title: 'No abrirlo a la vez', 'aria-label': 'Quitar ' + basename(a.path) }, icon('x'));
-    rm.onclick = () => { p.also.splice(i, 1); changed(); };
-    list.append(el('div', { class: 'also-row', title: a.path },
+    rm.onclick = () => { p.also.splice(i, 1); alsoOpen.delete(key); changed(); };
+    const wdLabel = a.workdir === '.' ? 'raíz del paquete' : a.workdir;
+    const summary = [a.workdir ? 'en ' + wdLabel : '', a.args].filter(Boolean).join('  ·  ');
+    const row = el('div', { class: 'also-row', title: a.path },
       icon('play'),
-      el('span', { class: 'ar-name' }, basename(a.path), missing ? el('small', { class: 'ar-missing', text: 'Ya no está en el paquete' }) : dir ? el('small', { text: dir }) : null),
-      sel, rm));
+      el('span', { class: 'ar-name' }, basename(a.path),
+        missing ? el('small', { class: 'ar-missing', text: 'Ya no está en el paquete' })
+          : summary && !open ? el('small', { class: 'ar-summary', text: summary })
+          : dir ? el('small', { text: dir }) : null),
+      sel, more, rm);
+    const wrap = el('div', { class: 'also-item' + (open ? ' open' : '') }, row);
+    if (open) {
+      const argsIn = el('input', { type: 'text', class: 'ar-args', spellcheck: 'false', placeholder: /\.ps1$/i.test(a.path) ? '-Opcion "%EXEMERGER_DIR%\\carpeta\\archivo"' : 'p. ej. --modo rapido', value: a.args });
+      argsIn.oninput = () => { a.args = argsIn.value; persistDraft(); renderTitle(); };
+      argsIn.onchange = () => changed();
+      const wd = el('select', { class: 'ar-workdir' });
+      wd.append(el('option', { value: '', text: 'Su propia carpeta' + (dir ? ` (${dir.replace(/\/$/, '')})` : '') }));
+      wd.append(el('option', { value: '.', text: 'La raíz del paquete' }));
+      for (const d of dirs) wd.append(el('option', { value: d, text: d }));
+      if (a.workdir && a.workdir !== '.' && !dirs.includes(a.workdir)) wd.append(el('option', { value: a.workdir, text: a.workdir + ' (no existe)' }));
+      wd.value = a.workdir;
+      wd.onchange = () => { a.workdir = wd.value; changed(); };
+      wrap.append(el('div', { class: 'ar-details' },
+        el('label', { class: 'field' }, el('span', { text: 'Argumentos' }), argsIn),
+        el('label', { class: 'field' }, el('span', { text: 'Carpeta de trabajo' }), wd),
+        el('p', { class: 'field-help', text: '%EXEMERGER_DIR% es la carpeta donde se extrae todo; úsalo para pasar rutas de archivos del paquete.' })));
+    }
+    list.append(wrap);
   });
   const free = packageFiles().filter((f) => f.archivePath.toLowerCase() !== (p.main || '').toLowerCase() && !p.also.some((a) => a.path.toLowerCase() === f.archivePath.toLowerCase()));
   const add = $('#alsoAdd');
@@ -877,7 +923,7 @@ async function importPackage(file, replace) {
       const c = r.config;
       p.name = c.name || r.name;
       p.main = c.main;
-      p.also = (c.also || []).map((a) => ({ path: a.path, show: a.show }));
+      p.also = (c.also || []).map((a) => ({ path: a.path, show: a.show, args: a.args || '', workdir: a.workdir || '' }));
       Object.assign(p.behavior, {
         dir: c.dir, folder: c.folder, mode: c.mode, unique: c.unique, wait: c.wait, cleanup: c.cleanup,
         passArgs: c.passArgs, args: c.args, show: c.show, workdir: c.workdir || 'package', progress: c.progress, errors: c.errors,
@@ -1272,7 +1318,8 @@ async function inspect(file) {
     );
     if (c.also && c.also.length) {
       const how = { normal: '', min: ' (minimizado)', hidden: ' (oculto)' };
-      rows.splice(2, 0, ['Se abre también', c.also.map((a) => a.path + how[a.show]).join('\n')]);
+      const extra = (a) => (a.workdir ? ` en ${a.workdir === '.' ? 'la raíz' : a.workdir}` : '') + (a.args ? ` ${a.args}` : '');
+      rows.splice(2, 0, ['Se abre también', c.also.map((a) => a.path + how[a.show] + extra(a)).join('\n')]);
     }
   }
   const dl = el('dl');
@@ -1412,6 +1459,8 @@ window.addEventListener('beforeunload', persistDraft);
 
 (async function init() {
   state.info = await api.call('app:info');
+  $('#tbVersion').textContent = 'v' + state.info.version;
+  $('#tbVersion').title = 'Versión ' + state.info.version;
   applyTheme();
   try {
     const d = JSON.parse(localStorage.getItem('draft') || 'null');

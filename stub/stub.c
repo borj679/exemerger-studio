@@ -50,9 +50,12 @@ typedef struct {
     int cleanup;
     int errors;
     int progress;
-    /* files opened at the same time as the main program: "also=<n|h|m>|path" */
+    /* files opened at the same time as the main program:
+       "also=<n|h|m>|path[|workdir|args]" (workdir relative to the package, "." = its root) */
     int alsoCount;
     wchar_t also[MAX_ALSO][1024];
+    wchar_t alsoDir[MAX_ALSO][1024];
+    wchar_t alsoArgs[MAX_ALSO][2048];
     wchar_t alsoShow[MAX_ALSO];
 } Config;
 
@@ -215,8 +218,19 @@ static void ParseConfig(const char *data, size_t size)
                 else if (!strcmp(key, "also") && g_cfg.alsoCount < MAX_ALSO && vlen > 2 && val[1] == '|') {
                     int i = g_cfg.alsoCount++;
                     g_cfg.alsoShow[i] = (wchar_t)val[0];
-                    Utf8ToWide(val + 2, vlen - 2, g_cfg.also[i], 1024);
+                    const char *f = val + 2, *end = val + vlen;
+                    const char *bar1 = memchr(f, '|', (size_t)(end - f));
+                    const char *pathEnd = bar1 ? bar1 : end;
+                    Utf8ToWide(f, (int)(pathEnd - f), g_cfg.also[i], 1024);
+                    if (bar1) {
+                        const char *d = bar1 + 1;
+                        const char *bar2 = memchr(d, '|', (size_t)(end - d));
+                        const char *dirEnd = bar2 ? bar2 : end;
+                        Utf8ToWide(d, (int)(dirEnd - d), g_cfg.alsoDir[i], 1024);
+                        if (bar2) Utf8ToWide(bar2 + 1, (int)(end - bar2 - 1), g_cfg.alsoArgs[i], 2048);
+                    }
                     for (wchar_t *p = g_cfg.also[i]; *p; p++) if (*p == L'/') *p = L'\\';
+                    for (wchar_t *p = g_cfg.alsoDir[i]; *p; p++) if (*p == L'/') *p = L'\\';
                 }
             }
         }
@@ -433,12 +447,17 @@ static int ShowMode(void)
 /* Opens a file of the package (program, script or any document) the way
    Explorer would. .ps1 goes through PowerShell. Returns the process handle
    when there is one. */
-static BOOL StartFile(const wchar_t *path, const wchar_t *params, int show, HANDLE *process)
+static BOOL StartFile(const wchar_t *path, const wchar_t *params, int show, const wchar_t *dirOverride, HANDLE *process)
 {
     static wchar_t workDir[8192], file2[8192], params2[20000];
-    wcsncpy(workDir, path, 8191);
+    if (dirOverride && dirOverride[0]) {
+        wcsncpy(workDir, dirOverride, 8191);
+    } else {
+        wcsncpy(workDir, path, 8191);
+        workDir[8191] = 0;
+        { wchar_t *s = wcsrchr(workDir, L'\\'); if (s) *s = 0; }
+    }
     workDir[8191] = 0;
-    { wchar_t *s = wcsrchr(workDir, L'\\'); if (s) *s = 0; }
     const wchar_t *runFile = path, *runParams = params;
     if (EndsWithI(path, L".ps1")) {
         _snwprintf(params2, 19999, L"-NoProfile -ExecutionPolicy Bypass -File \"%ls\" %ls", path, params ? params : L"");
@@ -455,7 +474,7 @@ static BOOL StartFile(const wchar_t *path, const wchar_t *params, int show, HAND
     sei.lpFile = runFile;
     sei.lpParameters = (runParams && runParams[0]) ? runParams : NULL;
     /* "inherit" keeps the current folder of the launcher, like the original ExeMerger */
-    sei.lpDirectory = wcscmp(g_cfg.cwd, L"inherit") ? workDir : NULL;
+    sei.lpDirectory = (dirOverride && dirOverride[0]) || wcscmp(g_cfg.cwd, L"inherit") ? workDir : NULL;
     sei.nShow = show;
     if (!ShellExecuteExW(&sei)) return FALSE;
     if (process) *process = sei.hProcess;
@@ -605,29 +624,49 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, LPWSTR cmdLine, int nShow)
         return 1;
     }
 
-    static wchar_t params[16384];
-    params[0] = 0;
-    const wchar_t *passed = g_cfg.passArgs ? SkipArg0(GetCommandLineW()) : L"";
-    _snwprintf(params, 16383, L"%ls%ls%ls", g_cfg.args, (g_cfg.args[0] && passed[0]) ? L" " : L"", passed);
-    params[16383] = 0;
-
     SetEnvironmentVariableW(L"EXEMERGER_EXE", selfPath);
     SetEnvironmentVariableW(L"EXEMERGER_DIR", target);
 
-    /* files that open at the same time as the main program */
+    /* fixed arguments may use %EXEMERGER_DIR% and other variables */
+    static wchar_t fixedArgs[8192], params[16384];
+    ExpandEnvironmentStringsW(g_cfg.args, fixedArgs, 8191);
+    fixedArgs[8191] = 0;
+    const wchar_t *passed = g_cfg.passArgs ? SkipArg0(GetCommandLineW()) : L"";
+    _snwprintf(params, 16383, L"%ls%ls%ls", fixedArgs, (fixedArgs[0] && passed[0]) ? L" " : L"", passed);
+    params[16383] = 0;
+
+    /* the main program first, then the files that open at the same time */
+    HANDLE mainProcess = NULL;
+    if (!StartFile(mainPath, params, ShowMode(), NULL, &mainProcess)) {
+        wchar_t le[512];
+        LastErrorText(le, 512);
+        wchar_t msg[8800];
+        _snwprintf(msg, 8799, L"No se pudo iniciar:\n%ls", mainPath);
+        ShowError(msg, le);
+        return 1;
+    }
+
     HANDLE extras[MAX_ALSO];
     int extraCount = 0;
     for (int i = 0; i < g_cfg.alsoCount; i++) {
-        static wchar_t extraPath[8192];
+        static wchar_t extraPath[8192], extraDir[8192], extraArgs[8192];
         _snwprintf(extraPath, 8191, L"%ls\\%ls", target, g_cfg.also[i]);
         extraPath[8191] = 0;
         if (!FileExists(extraPath)) {
             ShowError(L"No se encontr\x00f3 este archivo dentro del paquete:", extraPath);
             continue;
         }
+        extraDir[0] = 0;
+        if (g_cfg.alsoDir[i][0]) {
+            if (!wcscmp(g_cfg.alsoDir[i], L".")) wcscpy(extraDir, target);
+            else _snwprintf(extraDir, 8191, L"%ls\\%ls", target, g_cfg.alsoDir[i]);
+            extraDir[8191] = 0;
+        }
+        ExpandEnvironmentStringsW(g_cfg.alsoArgs[i], extraArgs, 8191);
+        extraArgs[8191] = 0;
         int show = g_cfg.alsoShow[i] == L'h' ? SW_HIDE : g_cfg.alsoShow[i] == L'm' ? SW_SHOWMINNOACTIVE : SW_SHOWNORMAL;
         HANDLE h = NULL;
-        if (!StartFile(extraPath, NULL, show, &h)) {
+        if (!StartFile(extraPath, extraArgs, show, extraDir, &h)) {
             wchar_t le[512];
             LastErrorText(le, 512);
             static wchar_t msg[8800];
@@ -637,17 +676,6 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, LPWSTR cmdLine, int nShow)
             continue;
         }
         if (h) extras[extraCount++] = h;
-    }
-
-    HANDLE mainProcess = NULL;
-    if (!StartFile(mainPath, params, ShowMode(), &mainProcess)) {
-        wchar_t le[512];
-        LastErrorText(le, 512);
-        wchar_t msg[8800];
-        _snwprintf(msg, 8799, L"No se pudo iniciar:\n%ls", mainPath);
-        ShowError(msg, le);
-        for (int i = 0; i < extraCount; i++) CloseHandle(extras[i]);
-        return 1;
     }
 
     DWORD exitCode = 0;

@@ -13,8 +13,46 @@ const icons = require('./engine/icons');
 
 if (process.env.EXEMERGER_STUDIO_USERDATA) app.setPath('userData', process.env.EXEMERGER_STUDIO_USERDATA);
 
-const RES_DIR = app.isPackaged ? path.join(process.resourcesPath, 'resources') : path.join(__dirname, '..', '..', 'resources');
+// The launchers and rcedit ship twice: inside app.asar (locked while the app runs) and as loose files.
+const RES_IN_ASAR = path.join(__dirname, '..', '..', 'resources');
+const RES_DIR = app.isPackaged ? path.join(process.resourcesPath, 'resources') : RES_IN_ASAR;
 native.setResourcesDir(RES_DIR);
+
+/**
+ * The portable .exe unpacks the app into a fixed temp folder, and opening it a
+ * second time wipes that folder while the first window is still open. So the
+ * tools are copied to the app's own data folder and used from there.
+ */
+function prepareTools() {
+  if (!app.isPackaged) return;
+  const dest = path.join(app.getPath('userData'), 'herramientas', app.getVersion());
+  const wanted = [...native.ARCHES.map((a) => path.join('stubs', `stub-${a}.exe`)), path.join('bin', 'rcedit.exe')];
+  let ok = true;
+  for (const rel of wanted) {
+    const out = path.join(dest, rel);
+    let done = false;
+    for (const src of [RES_IN_ASAR, RES_DIR]) {
+      try {
+        const buf = fs.readFileSync(path.join(src, rel));
+        if (!fs.existsSync(out) || fs.statSync(out).size !== buf.length) {
+          fs.mkdirSync(path.dirname(out), { recursive: true });
+          fs.writeFileSync(out + '.tmp', buf);
+          fs.renameSync(out + '.tmp', out);
+        }
+        done = true;
+        break;
+      } catch {}
+    }
+    if (!done && !fs.existsSync(out)) ok = false;
+  }
+  native.setResourcesDir(ok ? dest : RES_DIR);
+  // tools of older versions
+  try {
+    for (const d of fs.readdirSync(path.dirname(dest))) {
+      if (d !== app.getVersion()) fs.rmSync(path.join(path.dirname(dest), d), { recursive: true, force: true });
+    }
+  } catch {}
+}
 
 let win = null;
 let currentBuild = null;
@@ -96,6 +134,7 @@ app.on('second-instance', () => {
 });
 
 app.whenReady().then(() => {
+  prepareTools();
   loadStore();
   createWindow();
 });
@@ -209,6 +248,7 @@ function sanitizeFolder(name) {
 /** Turns a project into the engine options and builds it. */
 async function buildProject(project, { onProgress, onLog, signal }) {
   onProgress({ phase: 'scan', done: 0, total: 1 });
+  prepareTools();
   const { entries, warnings, missing } = await files.collectEntries(project.items, project.excludes);
   if (missing.length) throw new Error('Estos elementos ya no existen:\n' + missing.join('\n'));
   if (signal.aborted) throw new native.CancelledError();
