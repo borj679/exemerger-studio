@@ -70,6 +70,7 @@ function defaultProject() {
     engine: 'native',
     arch: 'x64',
     admin: false,
+    includeRg: true,
     icon: { source: 'main', path: '' },
     version: { company: '', description: '', copyright: '', fileVersion: '1.0.0.0', productVersion: '' },
     behavior: { dir: 'temp', folder: '', mode: 'cache', unique: false, wait: false, cleanup: false, passArgs: true, args: '', show: 'normal', workdir: 'package', progress: true, errors: true },
@@ -317,7 +318,7 @@ async function runScan() {
     renderCreate();
     return;
   }
-  const res = await safe(() => api.call('project:scan', p.items, p.excludes));
+  const res = await safe(() => api.call('project:scan', p.items, p.excludes, { includeRg: p.includeRg }));
   if (seq !== scanSeq || !res) return;
   state.scan = res;
   const names = res.launchables.map((l) => l.archivePath.toLowerCase());
@@ -441,7 +442,8 @@ function renderMainPick() {
   const box = $('#mainPick');
   box.textContent = '';
   const p = state.project;
-  const list = state.scan ? state.scan.launchables : [];
+  // bin/rg.exe added by the app is a command-line tool, not a program to open
+  const list = state.scan ? state.scan.launchables.filter((l) => !l.bundled || l.archivePath.toLowerCase() === (p.main || '').toLowerCase()) : [];
   if (!list.length) {
     box.append(el('div', { class: 'main-empty', text: p.items.length ? 'No hay ningún .exe, .bat, .cmd, .ps1 ni .msi entre los archivos.' : 'Añade archivos para elegir cuál se abrirá.' }));
     return;
@@ -478,7 +480,7 @@ const ALSO_SHOW = [['normal', 'Ventana normal'], ['min', 'Minimizada'], ['hidden
 function packageFiles() {
   const s = state.scan;
   if (!s) return [];
-  const launch = new Set(s.launchables.map((l) => l.archivePath.toLowerCase()));
+  const launch = new Set(s.launchables.filter((l) => !l.bundled).map((l) => l.archivePath.toLowerCase()));
   const all = s.preview.filter((e) => !e.d).map((e) => ({ archivePath: e.p, size: e.s, launch: launch.has(e.p.toLowerCase()) }));
   // programs and scripts first, then everything else
   return [...all.filter((f) => f.launch), ...all.filter((f) => !f.launch)];
@@ -686,6 +688,7 @@ function renderIdentity() {
   $('#fVer').classList.toggle('invalid', !validVersion(p.version.fileVersion));
   $('#fPVer').classList.toggle('invalid', !!p.version.productVersion && !validVersion(p.version.productVersion));
   $('#fAdmin').checked = p.admin;
+  $('#fRg').checked = p.includeRg !== false;
   $('#fLevel').value = p.compressionLevel;
   $('#fLevelOut').textContent = ['Sin comprimir', 'Mínima', 'Baja', 'Baja', 'Media', 'Media', 'Normal', 'Alta', 'Alta', 'Máxima'][p.compressionLevel];
   if (document.activeElement !== $('#fExcludes')) $('#fExcludes').value = p.excludes.join('\n');
@@ -708,6 +711,7 @@ bindV('#fVer', 'fileVersion');
 bindV('#fPVer', 'productVersion');
 bindV('#fCopy', 'copyright');
 $('#fAdmin').addEventListener('change', (e) => { state.project.admin = e.target.checked; changed(); });
+$('#fRg').addEventListener('change', (e) => { state.project.includeRg = e.target.checked; changed({ rescan: true }); });
 $('#fLevel').addEventListener('input', (e) => { state.project.compressionLevel = Number(e.target.value); changed(); });
 $('#fExcludes').addEventListener('input', (e) => {
   state.project.excludes = e.target.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
@@ -1182,6 +1186,7 @@ $('#batchRun').onclick = async () => {
       project.arch = base.arch;
       project.behavior = { ...base.behavior, folder: base.behavior.dir === 'custom' ? base.behavior.folder : '' };
       project.admin = base.admin;
+      project.includeRg = base.includeRg;
       project.compressionLevel = base.compressionLevel;
       project.excludes = base.excludes;
       project.version = { ...defaultProject().version, company: base.version.company, copyright: base.version.copyright };

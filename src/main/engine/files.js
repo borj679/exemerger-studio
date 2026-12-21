@@ -65,7 +65,8 @@ function makeExcluder(patterns) {
 }
 
 /**
- * Item: { path, kind: 'file'|'dir', mode: 'contents'|'folder', dest: 'sub/folder' }
+ * Item: { path, kind: 'file'|'dir', mode: 'contents'|'folder', dest: 'sub/folder', bundled?: true }
+ * bundled items are added by the app (like bin/rg.exe): a file the user added at the same path wins.
  * Returns { entries: [{source, archivePath, size, isDir}], warnings: [], missing: [] }
  */
 async function collectEntries(items, excludes = []) {
@@ -75,10 +76,18 @@ async function collectEntries(items, excludes = []) {
   const missing = [];
 
   let current = 0;
+  let bundled = false;
   const add = (entry) => {
     entry.item = current;
+    if (bundled) entry.bundled = true;
     const key = entry.archivePath.toLowerCase();
     const prev = byPath.get(key);
+    // files the app adds on its own never replace one the user added
+    if (prev && entry.bundled) return;
+    if (prev && prev.bundled && !entry.isDir) {
+      byPath.set(key, entry);
+      return;
+    }
     if (prev && !prev.isDir && !entry.isDir) {
       warnings.push(`"${entry.archivePath}" aparece dos veces; se usa ${entry.source}`);
     }
@@ -113,6 +122,7 @@ async function collectEntries(items, excludes = []) {
 
   for (const [index, item] of (items || []).entries()) {
     current = index;
+    bundled = !!item.bundled;
     let st;
     try {
       st = await fs.promises.stat(item.path);
@@ -149,7 +159,11 @@ function summarize(entries, previewLimit = 4000) {
     pi.files++;
     pi.size += e.size;
     categories[categoryOf(e.archivePath)] += e.size;
-    if (isLaunchable(e.archivePath)) launchables.push({ archivePath: e.archivePath, size: e.size, depth: e.archivePath.split('/').length - 1 });
+    if (isLaunchable(e.archivePath)) {
+      const l = { archivePath: e.archivePath, size: e.size, depth: e.archivePath.split('/').length - 1 };
+      if (e.bundled) l.bundled = true;
+      launchables.push(l);
+    }
   }
   launchables.sort((a, b) => a.depth - b.depth || (b.archivePath.toLowerCase().endsWith('.exe') - a.archivePath.toLowerCase().endsWith('.exe')) || b.size - a.size);
   return {
@@ -164,7 +178,8 @@ function summarize(entries, previewLimit = 4000) {
 }
 
 /** Picks the most likely main program: an .exe at the top level, preferring one named like the app. */
-function guessMain(launchables, hint = '') {
+function guessMain(all, hint = '') {
+  const launchables = (all || []).filter((l) => !l.bundled);
   if (!launchables.length) return '';
   const h = hint.toLowerCase().replace(/\.[^.]+$/, '');
   const exes = launchables.filter((l) => l.archivePath.toLowerCase().endsWith('.exe'));

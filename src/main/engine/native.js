@@ -22,6 +22,24 @@ let resourcesDir = path.join(__dirname, '..', '..', '..', 'resources');
 function setResourcesDir(dir) { resourcesDir = dir; }
 function stubPath(arch) { return path.join(resourcesDir, 'stubs', `stub-${arch}.exe`); }
 function rceditPath() { return path.join(resourcesDir, 'bin', 'rcedit.exe'); }
+/** ripgrep (x64) that can be added to every package as bin/rg.exe. */
+function ripgrepPath() { return path.join(resourcesDir, 'ripgrep', 'rg.exe'); }
+
+/**
+ * The items of a project plus the files the app adds by itself: bin/rg.exe (ripgrep x64)
+ * unless the "include ripgrep" option is off. Old projects without the option get it too.
+ */
+function packageItems(items, opts = {}) {
+  const list = [...(items || [])];
+  if (opts.includeRg !== false) {
+    const rg = ripgrepPath();
+    if (!fs.existsSync(rg)) {
+      throw new Error('No se encuentra rg.exe dentro de la app. Mira si tu antivirus lo ha puesto en cuarentena, o desactiva la opción «Incluir ripgrep».');
+    }
+    list.push({ path: rg, kind: 'file', mode: 'contents', dest: 'bin', bundled: true });
+  }
+  return list;
+}
 
 class CancelledError extends Error {
   constructor() { super('Creación cancelada'); this.cancelled = true; }
@@ -555,6 +573,8 @@ module.exports = {
   setResourcesDir,
   stubPath,
   rceditPath,
+  ripgrepPath,
+  packageItems,
   run,
   ARCHES,
   CancelledError,

@@ -26,7 +26,7 @@ native.setResourcesDir(RES_DIR);
 function prepareTools() {
   if (!app.isPackaged) return;
   const dest = path.join(app.getPath('userData'), 'herramientas', app.getVersion());
-  const wanted = [...native.ARCHES.map((a) => path.join('stubs', `stub-${a}.exe`)), path.join('bin', 'rcedit.exe')];
+  const wanted = [...native.ARCHES.map((a) => path.join('stubs', `stub-${a}.exe`)), path.join('bin', 'rcedit.exe'), path.join('ripgrep', 'rg.exe')];
   let ok = true;
   for (const rel of wanted) {
     const out = path.join(dest, rel);
@@ -249,7 +249,7 @@ function sanitizeFolder(name) {
 async function buildProject(project, { onProgress, onLog, signal }) {
   onProgress({ phase: 'scan', done: 0, total: 1 });
   prepareTools();
-  const { entries, warnings, missing } = await files.collectEntries(project.items, project.excludes);
+  const { entries, warnings, missing } = await files.collectEntries(native.packageItems(project.items, project), project.excludes);
   if (missing.length) throw new Error('Estos elementos ya no existen:\n' + missing.join('\n'));
   if (signal.aborted) throw new native.CancelledError();
   const icon = await resolveIcon(project, entries);
@@ -353,8 +353,8 @@ handle('dialog:save', async (opts = {}) => {
 
 handle('fs:kinds', async (paths) => paths.map((p) => ({ path: p, kind: itemKind(p) })));
 
-handle('project:scan', async (items, excludes) => {
-  const { entries, warnings, missing } = await files.collectEntries(items, excludes);
+handle('project:scan', async (items, excludes, opts) => {
+  const { entries, warnings, missing } = await files.collectEntries(native.packageItems(items, opts), excludes);
   const summary = files.summarize(entries);
   return { ...summary, warnings, missing, guess: files.guessMain(summary.launchables, '') };
 });
@@ -581,7 +581,7 @@ handle('dotnet:export', async (project) => {
   return exportDotnet(project, dir);
 });
 async function exportDotnet(project, dir) {
-  const { entries, missing } = await files.collectEntries(project.items, project.excludes);
+  const { entries, missing } = await files.collectEntries(native.packageItems(project.items, project), project.excludes);
   if (missing.length) throw new Error('Estos elementos ya no existen:\n' + missing.join('\n'));
   if (!entries.some((e) => !e.isDir)) throw new Error('El paquete está vacío: añade al menos un archivo.');
   if (!project.main) throw new Error('Elige el programa principal que se abrirá.');

@@ -186,6 +186,48 @@ test('guessMain prefers top-level exe named like the app and skips uninstallers'
   assert.equal(files.guessMain([], ''), '');
 });
 
+test('ripgrep: bin/rg.exe is added by default, never replaces the user\'s own and is never the main program', async () => {
+  const base = dir('rg');
+  const app = makeApp(base);
+  const rg = native.ripgrepPath();
+  assert.ok(fs.existsSync(rg), 'rg.exe ships with the app');
+
+  const off = await files.collectEntries(native.packageItems([{ path: app, kind: 'dir' }], { includeRg: false }));
+  assert.ok(!off.entries.some((e) => e.archivePath === 'bin/rg.exe'));
+
+  const on = await files.collectEntries(native.packageItems([{ path: app, kind: 'dir' }], {}));
+  const e = on.entries.find((x) => x.archivePath === 'bin/rg.exe');
+  assert.ok(e && e.bundled && e.source === rg);
+  assert.deepEqual(on.warnings, []);
+  const s = files.summarize(on.entries);
+  assert.ok(s.launchables.some((l) => l.archivePath === 'bin/rg.exe' && l.bundled));
+  assert.equal(files.guessMain(s.launchables, ''), 'Probe.exe');
+  // only rg.exe in the package: still not guessed as the main program
+  assert.equal(files.guessMain(files.summarize((await files.collectEntries(native.packageItems([], {}))).entries).launchables, ''), '');
+
+  // the user already has bin/rg.exe: theirs is kept, with no warning
+  const own = makeScriptedApp(base);
+  const mine = await files.collectEntries(native.packageItems([{ path: own, kind: 'dir' }], { includeRg: true }));
+  const m = mine.entries.find((x) => x.archivePath === 'bin/rg.exe');
+  assert.equal(m.source, path.join(own, 'bin', 'rg.exe'));
+  assert.ok(!m.bundled);
+  assert.deepEqual(mine.warnings, []);
+});
+
+test('native: the packaged bin/rg.exe is the real ripgrep x64 and runs', async () => {
+  const base = dir('rgrun');
+  const app = makeApp(base);
+  const target = path.join(base, 'fuera');
+  const out = path.join(base, 'ConRg.exe');
+  const { entries } = await files.collectEntries(native.packageItems([{ path: app, kind: 'dir' }], {}));
+  await native.buildNative({ entries, main: 'Probe.exe', name: 'ConRg', arch: 'x64', iconPath: ICON, behavior: { errors: false, dir: 'custom', folder: target, wait: true }, output: out });
+  assert.equal(run(out, [], { PROBE_OUT: path.join(base, 'p.txt') }), 0);
+  const rgOut = path.join(target, 'bin', 'rg.exe');
+  assert.equal(icons.peInfo(rgOut).arch, 'x64');
+  const v = spawnSync(rgOut, ['--version'], { encoding: 'utf8', windowsHide: true });
+  assert.match(v.stdout, /^ripgrep \d+\.\d+/);
+});
+
 test('cleanArchivePath blocks traversal', () => {
   assert.equal(files.cleanArchivePath('..\\..\\a/./b/../c'), 'a/b/c');
   assert.equal(files.cleanArchivePath('/abs/x'), 'abs/x');

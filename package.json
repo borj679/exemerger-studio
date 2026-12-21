@@ -1,7 +1,7 @@
 {
   "name": "exemerger-studio",
   "productName": "ExeMerger Studio",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Interfaz para fusionar programas, DLL y carpetas en un único ejecutable (motor ExeMerger).",
   "main": "src/main/main.js",
   "author": "ExeMerger Studio",

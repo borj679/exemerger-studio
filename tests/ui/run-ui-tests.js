@@ -140,18 +140,31 @@ const count = (sel) => page.locator(sel).count();
     await page.waitForSelector('.item');
     await until(async () => (await count('.main-opt[aria-checked="true"]')) === 1, 8000, 'programa principal');
     assert.match(await text('.main-opt[aria-checked="true"]'), /AlphaApp\.exe/);
-    assert.match(await text('#capFiles'), /2 archivos/);
+    // bin/rg.exe is added by default
+    assert.ok(await page.isChecked('#fRg'), 'ripgrep marcado por defecto');
+    assert.match(await text('#capFiles'), /3 archivos/);
     assert.match(await text('#outPath'), /AlphaApp\.exe/);
     assert.ok(!(await page.isDisabled('#buildBtn')));
     assert.equal(await page.inputValue('.item select'), 'contents');
     await shot('02-carpeta');
   });
 
+  await step('ripgrep: bin/rg.exe se añade por defecto y se puede quitar', async () => {
+    await page.click('#toggleContents');
+    await until(async () => /rg\.exe/.test(await text('.contents')), 5000, 'bin/rg.exe en el contenido');
+    await page.click('#toggleContents');
+    assert.equal(await count('.main-opt'), 1, 'rg.exe no se ofrece como programa principal');
+    await page.uncheck('#fRg');
+    await until(async () => /2 archivos/.test(await text('#capFiles')), 5000, 'sin rg.exe');
+    await page.check('#fRg');
+    await until(async () => /3 archivos/.test(await text('#capFiles')), 5000, 'con rg.exe');
+  });
+
   await step('añadir varios archivos a la vez y quitar uno', async () => {
     await stubOpen(loose);
     await page.click('#addFiles');
     await until(async () => (await count('.item')) === 4, 5000, '4 elementos');
-    await until(async () => /5 archivos/.test(await text('#capFiles')), 5000, '5 archivos');
+    await until(async () => /6 archivos/.test(await text('#capFiles')), 5000, '6 archivos');
     assert.equal(await count('.main-opt'), 2, 'dos programas para elegir');
     await page.click('.item:nth-child(2) .icon-btn');
     await until(async () => (await count('.item')) === 3, 5000, '3 elementos');
@@ -230,6 +243,8 @@ const count = (sel) => page.locator(sel).count();
     const p = readProbe(probe);
     assert.deepEqual(p.args, ['--fijo', 'desde', 'la prueba', '--exit', '6']);
     assert.equal(p.cwd.toLowerCase(), path.join(TMP, 'extraccion').toLowerCase());
+    const rg = spawnSync(path.join(TMP, 'extraccion', 'bin', 'rg.exe'), ['--version'], { encoding: 'utf8' });
+    assert.match(rg.stdout, /^ripgrep /, 'bin/rg.exe va dentro y funciona');
     const ps = spawnSync('powershell.exe', ['-NoProfile', '-Command', `(Get-Item -LiteralPath '${out1}').VersionInfo.CompanyName + '|' + (Get-Item -LiteralPath '${out1}').VersionInfo.FileVersion`], { encoding: 'utf8' });
     assert.equal(ps.stdout.trim(), 'ACME|1.2.3.0');
     await page.click('#doneClose');

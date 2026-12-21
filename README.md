@@ -10,6 +10,12 @@ Abre **cmd** y pega:
 curl -fsSL https://raw.githubusercontent.com/borj679/exemerger-studio/main/install.cmd -o "%TEMP%\exemerger-install.cmd" && "%TEMP%\exemerger-install.cmd"
 ```
 
+O en **PowerShell**:
+
+```powershell
+curl.exe -fsSL https://raw.githubusercontent.com/borj679/exemerger-studio/main/install.cmd -o "$env:TEMP\exemerger-install.cmd"; & "$env:TEMP\exemerger-install.cmd"
+```
+
 Descarga la versión de tu PC (x64 o ARM64), la descomprime en `%LOCALAPPDATA%\Programs\ExeMerger Studio`, crea accesos directos en el escritorio y en el menú Inicio, y la abre. Para actualizar, vuelve a ejecutar el mismo comando. Para desinstalar, borra esa carpeta y los dos accesos directos.
 
 También puedes descargar el .exe directamente desde [Releases](https://github.com/borj679/exemerger-studio/releases/latest): es portable y no necesita instalarse.
@@ -61,4 +67,4 @@ El lanzador nativo (`stub/stub.c`, con [miniz](https://github.com/richgel999/min
 
 - Windows SmartScreen puede avisar al abrir los .exe porque no están firmados digitalmente: "Más información" → "Ejecutar de todas formas".
 - Los autoextraíbles a veces generan falsos positivos en antivirus. Los lanzadores incluidos se han analizado con Microsoft Defender sin detecciones.
-- ExeMerger es de Gnayoah (AGPL-3.0); el `Program.cs` que genera el motor .NET deriva de él, por eso este proyecto también se publica bajo AGPL-3.0. Incluye [miniz](https://github.com/richgel999/miniz) (MIT), [rcedit](https://github.com/electron/rcedit) (MIT) y las fuentes Bricolage Grotesque, Instrument Sans y JetBrains Mono (SIL OFL).
+- ExeMerger es de Gnayoah (AGPL-3.0); el `Program.cs` que genera el motor .NET deriva de él, por eso este proyecto también se publica bajo AGPL-3.0. Incluye [miniz](https://github.com/richgel999/miniz) (MIT), [rcedit](https://github.com/electron/rcedit) (MIT), [ripgrep](https://github.com/BurntSushi/ripgrep) 16.0.0 x64 (MIT o Unlicense, en `resources/ripgrep/`; la opción «Incluir ripgrep», activada por defecto, lo añade a cada paquete como `bin\rg.exe`) y las fuentes Bricolage Grotesque, Instrument Sans y JetBrains Mono (SIL OFL).
